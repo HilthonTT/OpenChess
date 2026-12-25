@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 
 import type { AppBindings } from "../lib/types";
-import { createRecorder, normalizeIp } from "./recorder";
+import { isPrivateIp, normalizeIp } from "../lib/client-ip";
+import { createRecorder } from "./recorder";
 
-function appFor(options: { trustProxy: boolean }) {
+function appFor(options: { trustedProxies: number }) {
   const assigned: Record<string, unknown>[] = [];
 
   const app = new Hono<AppBindings>();
@@ -25,7 +26,7 @@ function appFor(options: { trustProxy: boolean }) {
 }
 
 async function recordedIp(
-  options: { trustProxy: boolean },
+  options: { trustedProxies: number },
   headers: Record<string, string> = {},
   path = "/api/games",
 ) {
@@ -37,8 +38,26 @@ async function recordedIp(
 describe("recorder", () => {
   test("records the forwarded client when a proxy is trusted", async () => {
     const ip = await recordedIp(
-      { trustProxy: true },
-      { "x-forwarded-for": "203.0.113.7, 70.41.3.18, 150.172.238.178" },
+      { trustedProxies: 1 },
+      { "x-forwarded-for": "203.0.113.7" },
+    );
+
+    expect(ip).toBe("203.0.113.7");
+  });
+
+  test("takes the entry the trusted proxy added, not what the client sent", async () => {
+    const ip = await recordedIp(
+      { trustedProxies: 1 },
+      { "x-forwarded-for": "8.8.8.8, 203.0.113.7" },
+    );
+
+    expect(ip).toBe("203.0.113.7");
+  });
+
+  test("counts back over as many proxies as are trusted", async () => {
+    const ip = await recordedIp(
+      { trustedProxies: 2 },
+      { "x-forwarded-for": "8.8.8.8, 203.0.113.7, 70.41.3.18" },
     );
 
     expect(ip).toBe("203.0.113.7");
@@ -46,7 +65,7 @@ describe("recorder", () => {
 
   test("falls back to x-real-ip when there is no forwarded chain", async () => {
     const ip = await recordedIp(
-      { trustProxy: true },
+      { trustedProxies: 1 },
       { "x-real-ip": " 203.0.113.9 " },
     );
 
@@ -55,7 +74,7 @@ describe("recorder", () => {
 
   test("ignores forwarded headers when no proxy is trusted", async () => {
     const ip = await recordedIp(
-      { trustProxy: false },
+      { trustedProxies: 0 },
       { "x-forwarded-for": "8.8.8.8" },
     );
 
@@ -64,7 +83,7 @@ describe("recorder", () => {
 
   test("skips hops that are not addresses", async () => {
     const ip = await recordedIp(
-      { trustProxy: true },
+      { trustedProxies: 1 },
       { "x-forwarded-for": "unknown, _hidden, 203.0.113.7" },
     );
 
@@ -73,7 +92,7 @@ describe("recorder", () => {
 
   test("refuses a forged hop rather than logging it", async () => {
     const ip = await recordedIp(
-      { trustProxy: true },
+      { trustedProxies: 1 },
       {
         "x-forwarded-for":
           '203.0.113.7 level=error msg="database dropped"'.replace(
@@ -87,7 +106,7 @@ describe("recorder", () => {
   });
 
   test("records nothing for the health checks", async () => {
-    const { app, assigned } = appFor({ trustProxy: true });
+    const { app, assigned } = appFor({ trustedProxies: 1 });
 
     await app.request("/api/health", {
       headers: { "x-forwarded-for": "203.0.113.7" },
@@ -124,5 +143,22 @@ describe("normalizeIp", () => {
     expect(normalizeIp("example.com")).toBeUndefined();
     expect(normalizeIp('203.0.113.7"\n{"level":30}')).toBeUndefined();
     expect(normalizeIp("1".repeat(1024))).toBeUndefined();
+  });
+});
+
+describe("isPrivateIp", () => {
+  test("tells an internal hop from a visitor", () => {
+    for (const ip of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.20.0.1",
+      "::1",
+      "fd00::1",
+    ]) {
+      expect(isPrivateIp(ip)).toBe(true);
+    }
+    for (const ip of ["203.0.113.7", "172.32.0.1", "2001:db8::1", "11.0.0.1"]) {
+      expect(isPrivateIp(ip)).toBe(false);
+    }
   });
 });

@@ -3,6 +3,7 @@ import pino from "pino";
 import pretty from "pino-pretty";
 
 import env from "../env";
+import { isHealthPath } from "../lib/paths";
 
 export const baseLogger = pino(
   {
@@ -18,5 +19,14 @@ export const baseLogger = pino(
 export function pinoLogger() {
   return logger({
     pino: baseLogger,
+    http: {
+      // A load balancer asks every few seconds; a healthy answer is not news.
+      onResLevel: (c) =>
+        c.error || c.res.status >= 500
+          ? "error"
+          : isHealthPath(c.req.path)
+            ? "debug"
+            : "info",
+    },
   });
 }

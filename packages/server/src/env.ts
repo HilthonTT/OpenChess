@@ -21,21 +21,31 @@ expand(
 const blankAsUndefined = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema);
 
+// How many proxies stand in front of the server. `true` is one of them.
+export const trustedProxies = z.union([
+  z.coerce.number().int().min(0).max(10),
+  z.stringbool().transform((trusted) => (trusted ? 1 : 0)),
+]);
+
 const EnvSchema = z
   .object({
-    NODE_ENV: z.string().default("development"),
-    PORT: z.coerce.number().default(9999),
-    LOG_LEVEL: z.enum([
-      "fatal",
-      "error",
-      "warn",
-      "info",
-      "debug",
-      "trace",
-      "silent",
-    ]),
+    // A closed list: a typo such as "prod" would otherwise run as development,
+    // with stack traces in responses and none of the checks below.
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    PORT: z.coerce.number().int().min(0).max(65_535).default(9999),
+    LOG_LEVEL: blankAsUndefined(
+      z
+        .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+        .default("info"),
+    ),
     DATABASE_URL: z.url(),
-    TRUST_PROXY: blankAsUndefined(z.stringbool().default(false)),
+    // Read by the database package; checked here so a typo stops the boot.
+    DATABASE_POOL_MAX: blankAsUndefined(
+      z.coerce.number().int().min(1).max(500).optional(),
+    ),
+    TRUST_PROXY: blankAsUndefined(trustedProxies.default(0)),
     ALLOWED_ORIGINS: blankAsUndefined(z.string().optional()),
     PUBLIC_BASE_URL: blankAsUndefined(z.url().optional()),
     CLERK_SECRET_KEY: z.string().min(1),
@@ -130,6 +140,12 @@ const EnvSchema = z
         received: "undefined",
         path: ["PUBLIC_BASE_URL"],
         message: "Must be set when NODE_ENV is 'production'",
+      });
+    } else if (!input.PUBLIC_BASE_URL.startsWith("https://")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PUBLIC_BASE_URL"],
+        message: "Must be an https:// URL when NODE_ENV is 'production'",
       });
     }
 

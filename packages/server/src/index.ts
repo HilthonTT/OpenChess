@@ -5,21 +5,37 @@ import { db } from "@openchess/database/client";
 import app from "./app";
 import env from "./env";
 import { beginShutdown } from "./lib/shutdown";
+import { redis } from "./lib/upstash";
 import { baseLogger } from "./middlewares/pino-logger";
 
 const SHUTDOWN_GRACE_MS = 8_000;
 
 const SENTRY_FLUSH_MS = 2_000;
 
+// Bun hangs up on a connection that has been quiet for ten seconds unless told
+// otherwise, which is shorter than the keepalive on a live-game stream.
+const IDLE_TIMEOUT_SECONDS = 30;
+
+// Only Inngest gets near this; the app itself accepts far less from clients.
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
+
 const server = Bun.serve({
   fetch: app.fetch,
   port: env.PORT,
+  idleTimeout: IDLE_TIMEOUT_SECONDS,
+  maxRequestBodySize: MAX_BODY_BYTES,
 });
 
 baseLogger.info(
   { port: server.port, env: env.NODE_ENV },
   `Server listening on ${server.url}`,
 );
+
+if (env.NODE_ENV === "production" && !redis) {
+  baseLogger.warn(
+    "UPSTASH_REDIS_REST_URL is not set: running uncached, and matchmaking only pairs players on this instance",
+  );
+}
 
 let stopping = false;
 

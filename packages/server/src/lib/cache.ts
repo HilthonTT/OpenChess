@@ -1,3 +1,4 @@
+import { baseLogger } from "../middlewares/pino-logger";
 import { redis } from "./upstash";
 
 export type CacheNamespace =
@@ -8,11 +9,7 @@ function versionKey(namespace: CacheNamespace): string {
 }
 
 function warn(action: string, error: unknown): void {
-  console.warn(
-    `Cache ${action} failed, serving without it: ${
-      error instanceof Error ? error.message : String(error)
-    }`,
-  );
+  baseLogger.warn({ err: error, action }, "Cache failed, serving without it");
 }
 
 export async function cached<T>(
