@@ -42,7 +42,7 @@ describe("the go-to palette", () => {
 
     const frame = app.frame();
     expect(frame).toContain("Go to");
-    expect(frame).toContain("Openings");
+    expect(frame).toContain("Online 1v1");
 
     app.renderer.destroy();
   });

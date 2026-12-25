@@ -19,6 +19,7 @@ import type {
   MoveQuality,
 } from "@openchess/shared";
 import { ErrorNotice } from "../../components/error-notice";
+import { BOARD_ROWS, useBoardSize } from "../../components/board-layout";
 import { GameScreen } from "../../components/game-screen";
 import { Board } from "../../components/board";
 import { MoveList } from "../../components/game-panels";
@@ -57,8 +58,6 @@ const QUALITY_LABEL: Record<MoveQuality, string> = {
   mistake: "Mistake",
   blunder: "Blunder",
 };
-
-const BAR_H = 17;
 
 const MARKS: Partial<Record<MoveQuality, string>> = {
   inaccuracy: "?!",
@@ -382,29 +381,21 @@ export function ReviewBoard({
     <GameScreen
       title={TITLE}
       subtitle={source.subtitle}
-      width={WIDTH}
+      boardReserve={6}
+      escapeLabel="back"
       onEscape={() => {
         onBack();
         return true;
       }}
-      footer={
-        <>
-          <span fg={theme.cream}>←→</span>
-          <span fg={theme.faint}> step </span>
-          <span fg={theme.cream}>n/p</span>
-          <span fg={theme.faint}> mistakes </span>
-          <span fg={theme.cream}>a</span>
-          <span fg={theme.faint}> deeper </span>
-          <span fg={theme.cream}>b</span>
-          <span fg={theme.faint}> line </span>
-          <span fg={theme.cream}>e</span>
-          <span fg={theme.faint}> export </span>
-          <span fg={theme.cream}>y</span>
-          <span fg={theme.faint}> copy </span>
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-        </>
-      }
+      hints={[
+        { key: "←→", label: "step" },
+        { key: "n/p", label: "mistakes" },
+        { key: "a", label: "deeper" },
+        { key: "b", label: "line" },
+        { key: "e", label: "export" },
+        { key: "y", label: "copy" },
+        { key: "f", label: "flip" },
+      ]}
     >
       <box flexDirection="row" gap={1}>
         <EvalBar analysis={analysis} flipped={flipped} />
@@ -423,7 +414,7 @@ export function ReviewBoard({
 
       <AccuracyRow report={report} />
 
-      <box flexDirection="column" width={WIDTH - 6}>
+      <box flexDirection="column" width="100%">
         <text>
           <span fg={theme.faint}>Move </span>
           <span fg={theme.cream}>{`${ply}/${lastPly}`}</span>
@@ -435,21 +426,18 @@ export function ReviewBoard({
           ) : (
             <span fg={theme.faint}>{"  ·  starting position"}</span>
           )}
+          {quality ? (
+            <>
+              <span fg={theme.faint}>{"  ·  "}</span>
+              <span fg={theme.gold}>{quality.label}</span>
+              {quality.loss !== null && quality.loss > 0 ? (
+                <span
+                  fg={theme.dim}
+                >{` (-${(quality.loss / 100).toFixed(1)})`}</span>
+              ) : null}
+            </>
+          ) : null}
         </text>
-
-        {quality ? (
-          <text>
-            <span fg={theme.faint}>Quality: </span>
-            <span fg={theme.gold}>{quality.label}</span>
-            {quality.loss !== null && quality.loss > 0 ? (
-              <span
-                fg={theme.dim}
-              >{`  (-${(quality.loss / 100).toFixed(1)})`}</span>
-            ) : null}
-          </text>
-        ) : (
-          <text fg={theme.faint}> </text>
-        )}
 
         <text>
           <span fg={theme.faint}>Best line: </span>
@@ -478,9 +466,9 @@ export function ReviewBoard({
         </text>
       </box>
 
-      {note ? <text fg={theme.gold}>{note}</text> : null}
-
-      {done < frames.length ? (
+      {note ? (
+        <text fg={theme.gold}>{note}</text>
+      ) : done < frames.length ? (
         <text fg={theme.faint}>{`Analyzing… ${done}/${frames.length}`}</text>
       ) : null}
     </GameScreen>
@@ -510,7 +498,7 @@ function AccuracyRow({ report }: { report: GameReport }) {
 
   return (
     // One row each: side by side, two full rows of counts run together.
-    <box flexDirection="column" width={WIDTH - 6}>
+    <box flexDirection="column" width="100%">
       {side("White", report.white)}
       {side("Black", report.black)}
     </box>
@@ -525,10 +513,20 @@ function EvalBar({
   flipped: boolean;
 }) {
   const theme = useUITheme();
+  const size = useBoardSize();
+  const height = BOARD_ROWS[size];
+
+  // The full board starts and ends on half a line, and the bar with it.
+  const block = (row: number) => {
+    if (size === "compact" || (row > 0 && row < height - 1)) {
+      return " ██ ";
+    }
+    return row === 0 ? " ▄▄ " : " ▀▀ ";
+  };
 
   const rows: ReactNode[] = [];
   if (!analysis) {
-    for (let row = 0; row < BAR_H; row += 1) {
+    for (let row = 0; row < height; row += 1) {
       rows.push(
         <text key={row} fg={theme.faint}>
           {" ·· "}
@@ -536,13 +534,13 @@ function EvalBar({
       );
     }
   } else {
-    const whiteCells = Math.round(whiteShare(analysis) * BAR_H);
-    for (let row = 0; row < BAR_H; row += 1) {
-      const fromTop = flipped ? row : BAR_H - 1 - row;
+    const whiteCells = Math.round(whiteShare(analysis) * height);
+    for (let row = 0; row < height; row += 1) {
+      const fromTop = flipped ? row : height - 1 - row;
       const white = fromTop < whiteCells;
       rows.push(
         <text key={row} fg={white ? theme.cream : theme.walnut}>
-          {" ██ "}
+          {block(row)}
         </text>,
       );
     }

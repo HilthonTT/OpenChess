@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from "react";
-import { useKeyboard, useRenderer } from "@opentui/react";
+import {
+  useKeyboard,
+  useRenderer,
+  useTerminalDimensions,
+} from "@opentui/react";
 import { useNavigate } from "react-router";
 import { AuthStatus } from "../components/auth-status";
 import { Header } from "../components/header";
@@ -16,6 +20,9 @@ import { useTheme } from "../providers/theme";
 import { useKeyboardLayer, BASE_LAYER_ID } from "../providers/keyboard-layer";
 import { useKeymap, type Keymap } from "../providers/keymap";
 
+// Below this the menu needs the blank lines between its parts.
+const ROOMY_HEIGHT = 28;
+
 let lastSelectedId: string | undefined;
 
 const KEYMAP: Keymap = {
@@ -25,6 +32,7 @@ const KEYMAP: Keymap = {
     {
       keys: [
         { keys: "↑↓ / jk", label: "move" },
+        { keys: "←→ / hl", label: "cross to the other column" },
         { keys: "enter", label: "open the highlighted screen" },
         { keys: "1-9", label: "open a screen by the number beside it" },
         { keys: "ctrl+k", label: "open one by name — including the rest" },
@@ -43,6 +51,7 @@ const KEYMAP: Keymap = {
 
 export function Home() {
   const renderer = useRenderer();
+  const terminal = useTerminalDimensions();
   const navigate = useNavigate();
   const toast = useToast();
   const dialog = useDialog();
@@ -114,20 +123,13 @@ export function Home() {
       justifyContent="center"
       flexDirection="column"
       flexGrow={1}
-      gap={1}
+      gap={terminal.height >= ROOMY_HEIGHT ? 1 : 0}
       position="relative"
       width="100%"
       height="100%"
     >
-      <box
-        flexDirection="column"
-        alignItems="center"
-        rowGap={0.5}
-        marginBottom={0.5}
-      >
-        <Header />
-        <AuthStatus />
-      </box>
+      <Header />
+      <AuthStatus />
 
       <Menu
         items={items}
@@ -135,10 +137,10 @@ export function Home() {
         initialSelectedId={lastSelectedId}
       />
 
-      <box flexDirection="column" alignItems="center">
+      <box flexDirection="column" alignItems="center" flexShrink={0}>
         <HintBar
           hints={[
-            { key: "↑↓", label: "move" },
+            { key: "↑↓←→", label: "move" },
             { key: "enter", label: "select" },
             { key: `1-${highestQuickPick}`, label: "quick pick" },
             { key: "ctrl+k", label: "jump" },

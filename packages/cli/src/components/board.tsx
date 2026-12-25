@@ -2,14 +2,17 @@ import type { ReactNode } from "react";
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import {
   FILES,
+  fileOf,
   isPiece,
   pieceAt,
   pieceColor,
+  rankOf,
   squareAt,
 } from "@openchess/shared";
 import type { Board as BoardState, Move, Premove } from "@openchess/shared";
 import { useBoardTheme } from "../providers/theme";
 import { usePieceSet } from "../providers/pieces";
+import { useBoardSize, type BoardSize } from "./board-layout";
 import { renderPiece } from "./pieces";
 
 interface BoardProps {
@@ -25,12 +28,8 @@ interface BoardProps {
   onSquareClick?: (square: number) => void;
 }
 
-const LABEL_WIDTH = "   ";
-const CELL_WIDTH = 4;
-
-function gridLine(left: string, join: string, right: string): string {
-  return `${LABEL_WIDTH}${left}${Array(8).fill("───").join(join)}${right}`;
-}
+const LABEL_WIDTH = 3;
+const CELL_WIDTH: Record<BoardSize, number> = { full: 5, compact: 3 };
 
 export function Board({
   board,
@@ -46,6 +45,8 @@ export function Board({
 }: BoardProps) {
   const theme = useBoardTheme();
   const pieceSet = usePieceSet();
+  const size = useBoardSize();
+  const cellWidth = CELL_WIDTH[size];
 
   const moveTargets = new Set(targets.map((move) => move.to));
   const captureTargets = new Set(
@@ -64,144 +65,153 @@ export function Board({
   const orderedRanks = flipped ? [...ranks].reverse() : ranks;
   const orderedFiles = flipped ? [...files].reverse() : files;
 
+  function fill(square: number): string {
+    if (square === selected) {
+      return theme.selectedBg;
+    }
+    if (premove && (square === premove.from || square === premove.to)) {
+      return theme.premoveBg;
+    }
+    if (square === checkSquare) {
+      return theme.checkBg;
+    }
+    if (captureTargets.has(square)) {
+      return theme.captureBg;
+    }
+    const arrow = arrowSquares.get(square);
+    if (arrow) {
+      return arrow.primary ? theme.arrowBg : theme.replyArrowBg;
+    }
+    if (lastMove && (square === lastMove.from || square === lastMove.to)) {
+      return theme.lastMoveBg;
+    }
+    return (fileOf(square) + rankOf(square)) % 2 === 1
+      ? theme.lightSquare
+      : theme.darkSquare;
+  }
+
+  // The cursor is a frame around the square, so what is on it still shows.
+  function edge(square: number): string {
+    return square === cursor ? theme.cursor : fill(square);
+  }
+
   function cell(square: number): ReactNode {
     const piece = pieceAt(board, square);
-    const isTarget = moveTargets.has(square);
-
-    const arrow = arrowSquares.get(square);
+    const bg = fill(square);
+    const marked = moveTargets.has(square) || arrowSquares.get(square)?.head;
     const glyph =
-      isTarget && !isPiece(piece)
-        ? "."
-        : arrow?.head && !isPiece(piece)
-          ? "●"
-          : renderPiece(piece, pieceSet);
-
-    let fg = isPiece(piece)
+      marked && !isPiece(piece) ? "•" : renderPiece(piece, pieceSet);
+    const fg = isPiece(piece)
       ? pieceColor(piece) === "w"
         ? theme.whitePiece
         : theme.blackPiece
       : theme.moveHint;
-    let bg: string | undefined;
-
-    if (isTarget && captureTargets.has(square)) {
-      fg = theme.captureHint;
-    }
-
-    if (square === cursor) {
-      bg = theme.cursorBg;
-      fg = theme.cursorFg;
-    } else if (square === selected) {
-      bg = theme.selectedBg;
-      fg = theme.selectedFg;
-    } else if (premove && (square === premove.from || square === premove.to)) {
-      bg = theme.premoveBg;
-      fg = theme.premoveFg;
-    } else if (square === checkSquare) {
-      bg = theme.checkBg;
-      fg = theme.checkFg;
-    } else if (arrow) {
-      bg = arrow.primary ? theme.arrowBg : theme.replyArrowBg;
-      fg = arrow.primary ? theme.arrowFg : fg;
-    } else if (
-      lastMove &&
-      (square === lastMove.from || square === lastMove.to)
-    ) {
-      bg = theme.lastMoveBg;
-    }
+    const pad = " ".repeat((cellWidth - 3) / 2);
 
     return (
-      <span key={`cell-${square}`} fg={fg} bg={bg}>
-        {` ${glyph} `}
+      <span key={`cell-${square}`} bg={bg}>
+        <span fg={edge(square)}>{square === cursor ? "▌" : " "}</span>
+        <span fg={fg}>{`${pad}${glyph}${pad}`}</span>
+        <span fg={edge(square)}>{square === cursor ? "▐" : " "}</span>
       </span>
     );
   }
 
-  // A rank is one line of text: the label, then a bar and a three-column cell
-  // per file. A click on a bar is between squares and picks neither.
-  function squareUnder(event: MouseEvent, y: number): number | null {
-    if (event.button !== MouseButton.LEFT) {
-      return null;
+  function fileUnder(event: MouseEvent): number | null {
+    const column = event.x - (event.target?.screenX ?? 0) - LABEL_WIDTH;
+    const index = Math.floor(column / cellWidth);
+    return column < 0 ? null : (orderedFiles[index] ?? null);
+  }
+
+  function clickOn(ranksHere: readonly number[]) {
+    if (!onSquareClick) {
+      return undefined;
     }
 
-    const column = event.x - (event.target?.screenX ?? 0) - LABEL_WIDTH.length;
-    const index = Math.floor(column / CELL_WIDTH);
-    if (column < 0 || column % CELL_WIDTH === 0 || index > 7) {
-      return null;
-    }
+    return (event: MouseEvent) => {
+      const x = event.button === MouseButton.LEFT ? fileUnder(event) : null;
+      if (x === null) {
+        return;
+      }
 
-    return squareAt(orderedFiles[index] as number, y);
+      const squares = ranksHere.map((y) => squareAt(x, y));
+      if (squares.length === 1) {
+        onSquareClick(squares[0] as number);
+        return;
+      }
+
+      // A line shared by two squares can't say which was meant. It may pick a
+      // piece up when only one is there, but never guesses at a move.
+      const occupied = squares.filter((square) =>
+        isPiece(pieceAt(board, square)),
+      );
+      if (
+        occupied.length === 1 &&
+        !squares.some((square) => moveTargets.has(square))
+      ) {
+        onSquareClick(occupied[0] as number);
+      }
+    };
   }
 
   function rankRow(y: number): ReactNode {
-    const nodes: ReactNode[] = [
-      <span key="label" fg={theme.coordinate}>{` ${y + 1} `}</span>,
-    ];
-
-    for (const x of orderedFiles) {
-      nodes.push(
-        <span key={`bar-${x}`} fg={theme.border}>
-          │
-        </span>,
-      );
-      nodes.push(cell(squareAt(x, y)));
-    }
-
-    nodes.push(
-      <span key="bar-end" fg={theme.border}>
-        │
-      </span>,
-    );
-
     return (
-      <text
-        key={`rank-${y}`}
-        onMouseDown={
-          onSquareClick
-            ? (event: MouseEvent) => {
-                const square = squareUnder(event, y);
-                if (square !== null) {
-                  onSquareClick(square);
-                }
-              }
-            : undefined
-        }
-      >
-        {nodes}
+      <text key={`rank-${y}`} onMouseDown={clickOn([y])}>
+        <span fg={theme.coordinate}>{` ${y + 1} `}</span>
+        {orderedFiles.map((x) => cell(squareAt(x, y)))}
       </text>
     );
   }
 
-  const fileLabels = ` ${orderedFiles
-    .map((x) => ` ${(FILES[x] as string).toUpperCase()} `)
-    .join(" ")}`;
+  // Half a line of the rank above and half of the one below. With one of these
+  // on either side, a square is two lines tall and its piece sits in the middle.
+  function seam(above: number | undefined, below: number | undefined) {
+    const ranksHere = [above, below].filter((y) => y !== undefined);
 
-  const rows: ReactNode[] = [
-    <text key="top" fg={theme.border}>
-      {gridLine("┌", "┬", "┐")}
-    </text>,
-  ];
+    return (
+      <text key={`seam-${above}-${below}`} onMouseDown={clickOn(ranksHere)}>
+        {" ".repeat(LABEL_WIDTH)}
+        {orderedFiles.map((x) =>
+          above === undefined ? (
+            <span key={x} fg={edge(squareAt(x, below as number))}>
+              {"▄".repeat(cellWidth)}
+            </span>
+          ) : (
+            <span
+              key={x}
+              fg={edge(squareAt(x, above))}
+              bg={below === undefined ? undefined : edge(squareAt(x, below))}
+            >
+              {"▀".repeat(cellWidth)}
+            </span>
+          ),
+        )}
+      </text>
+    );
+  }
 
-  orderedRanks.forEach((y, index) => {
-    rows.push(rankRow(y));
-    if (index < orderedRanks.length - 1) {
-      rows.push(
-        <text key={`sep-${y}`} fg={theme.border}>
-          {gridLine("├", "┼", "┤")}
-        </text>,
-      );
-    }
-  });
+  const side = " ".repeat((cellWidth - 1) / 2);
+  const fileLabels = orderedFiles
+    .map((x) => `${side}${FILES[x]}${side}`)
+    .join("");
 
-  rows.push(
-    <text key="bottom" fg={theme.border}>
-      {gridLine("└", "┴", "┘")}
-    </text>,
+  const rows: ReactNode[] =
+    size === "compact"
+      ? orderedRanks.map(rankRow)
+      : [
+          seam(undefined, orderedRanks[0]),
+          ...orderedRanks.flatMap((y, index) => [
+            rankRow(y),
+            seam(y, orderedRanks[index + 1]),
+          ]),
+        ];
+
+  return (
+    <box flexDirection="column" flexShrink={0}>
+      {rows}
+      <text fg={theme.coordinate}>
+        {`${" ".repeat(LABEL_WIDTH)}${fileLabels}`}
+      </text>
+    </box>
   );
-  rows.push(
-    <text key="files" fg={theme.coordinate}>
-      {`${LABEL_WIDTH}${fileLabels}`}
-    </text>,
-  );
-
-  return <box flexDirection="column">{rows}</box>;
 }

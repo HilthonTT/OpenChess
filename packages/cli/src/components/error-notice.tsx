@@ -1,8 +1,7 @@
 import { useUITheme } from "../providers/theme";
+import { HintBar, type Hint } from "./hint-bar";
 
-export type ErrorHint = { key: string; label: string };
-
-const RETRY_HINT: ErrorHint[] = [{ key: "r", label: "retry" }];
+const RETRY_HINT: Hint[] = [{ key: "r", label: "retry" }];
 
 export function ErrorNotice({
   title,
@@ -11,7 +10,7 @@ export function ErrorNotice({
 }: {
   title: string;
   message: string;
-  hints?: ErrorHint[] | null;
+  hints?: Hint[] | null;
 }) {
   const theme = useUITheme();
 
@@ -21,17 +20,7 @@ export function ErrorNotice({
       <text fg={theme.dim} wrapMode="word">
         {message}
       </text>
-      {hints && hints.length > 0 ? (
-        <text>
-          {hints.map((hint, index) => (
-            <span key={hint.key}>
-              <span fg={theme.faint}>{index > 0 ? "  " : ""}</span>
-              <span fg={theme.cream}>{hint.key}</span>
-              <span fg={theme.faint}>{` ${hint.label}`}</span>
-            </span>
-          ))}
-        </text>
-      ) : null}
+      {hints && hints.length > 0 ? <HintBar hints={hints} /> : null}
     </box>
   );
 }

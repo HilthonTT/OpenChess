@@ -50,8 +50,8 @@ describe("the piece set the board draws with", () => {
       expect(frame).not.toContain(figurine);
     }
 
-    expect(frame).toContain("│ R │ N │ B │ Q │ K │ B │ N │ R │");
-    expect(frame).toContain("│ r │ n │ b │ q │ k │ b │ n │ r │");
+    expect(frame).toContain("R    N    B    Q    K    B    N    R");
+    expect(frame).toContain("r    n    b    q    k    b    n    r");
   });
 
   test("the grid is the same width either way", async () => {
@@ -61,7 +61,7 @@ describe("the piece set the board draws with", () => {
       frame.split("\n").find((line) => line.includes(needle));
 
     const unicodeRank = lineOf(await boardWith("unicode"), "♘");
-    const lettersRank = lineOf(await boardWith("letters"), "N");
+    const lettersRank = lineOf(await boardWith("letters"), "R    N");
 
     expect(unicodeRank).toBeDefined();
     expect(lettersRank).toBeDefined();

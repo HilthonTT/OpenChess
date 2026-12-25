@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { squareOnScreen } from "../testing/board-frame";
 import { act } from "react";
 import { testRender } from "@opentui/react/test-utils";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -54,21 +55,6 @@ async function renderApp(initialPath: string) {
   };
 }
 
-// Where a square sits on screen, read off the frame: find its rank label,
-// then step past the bar and into the middle of its cell. White at the bottom.
-function squareOnScreen(frame: string, name: string) {
-  const file = name.charCodeAt(0) - "a".charCodeAt(0);
-  const label = ` ${name[1]} │`;
-  const lines = frame.replace(/︎/g, "").split("\n");
-  const y = lines.findIndex((line) => line.includes(label));
-  if (y === -1) {
-    throw new Error(`No rank ${name[1]} on screen`);
-  }
-
-  const x = (lines[y] as string).indexOf(label) + label.length + file * 4 + 1;
-  return { x, y };
-}
-
 function captureClipboard() {
   const stdout = process.stdout;
   const write = stdout.write;
@@ -107,7 +93,7 @@ function captureClipboard() {
 }
 
 function countMoveDots(frame: string): number {
-  return frame.match(/│ \. /g)?.length ?? 0;
+  return frame.match(/•/g)?.length ?? 0;
 }
 
 describe("local game screen", () => {
@@ -119,7 +105,7 @@ describe("local game screen", () => {
 
     const frame = app.frame();
     expect(frame).toContain("Local 1v1");
-    expect(frame).toContain("A   B   C   D   E   F   G   H");
+    expect(frame).toContain("a    b    c    d    e    f    g    h");
     expect(frame).toContain("White to move");
   });
 
@@ -240,7 +226,7 @@ describe("local game screen", () => {
     const app = await renderApp("/local");
     await app.type("f");
 
-    expect(app.frame()).toContain("H   G   F   E   D   C   B   A");
+    expect(app.frame()).toContain("h    g    f    e    d    c    b    a");
 
     await app.enter();
     expect(countMoveDots(app.frame())).toBe(2);

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 import { GameScreen } from "../components/game-screen";
 import { MatchView } from "../components/match-view";
-import { useUITheme } from "../providers/theme";
 import {
   createGame,
   isGameOver,
@@ -45,7 +44,6 @@ const KEYMAP: Keymap = {
 };
 
 export function LocalGame() {
-  const theme = useUITheme();
   const navigate = useNavigate();
   const [startFen, setStartFen] = useState<string | null>(null);
   const [game, setGame] = useState(createGame);
@@ -131,34 +129,18 @@ export function LocalGame() {
   return (
     <GameScreen
       title={`Local 1v1${startFen === null ? "" : " · Chess960"}`}
-      width={58}
+      boardReserve={0}
       onEscape={selection.handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> select </span>
-          <span fg={theme.cream}>u</span>
-          <span fg={theme.faint}> undo </span>
-          <span fg={theme.cream}>r</span>
-          <span fg={theme.faint}> new </span>
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-          <span fg={theme.cream}>y</span>
-          <span fg={theme.faint}> copy </span>
-          {over ? (
-            <>
-              <span fg={theme.cream}>a</span>
-              <span fg={theme.faint}> analyze </span>
-            </>
-          ) : null}
-          <span fg={theme.cream}>9</span>
-          <span fg={theme.faint}>
-            {startFen === null ? " chess960 " : " standard "}
-          </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "select" },
+        { key: "u", label: "undo" },
+        { key: "r", label: "new" },
+        { key: "f", label: "flip" },
+        { key: "y", label: "copy" },
+        ...(over ? [{ key: "a", label: "analyze" }] : []),
+        { key: "9", label: startFen === null ? "chess960" : "standard" },
+      ]}
     >
       <MatchView
         onSquareClick={clickSquare}

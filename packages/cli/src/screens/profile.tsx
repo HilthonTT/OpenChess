@@ -3,7 +3,7 @@ import { useKeyboard } from "@opentui/react";
 import { useLocation, useNavigate } from "react-router";
 import { ErrorNotice } from "../components/error-notice";
 import { GameScreen } from "../components/game-screen";
-import { HintBar } from "../components/hint-bar";
+import type { Hint } from "../components/hint-bar";
 import { SignedOut } from "../components/signed-out";
 import {
   acceptFriend,
@@ -209,7 +209,10 @@ export function Profile() {
         }
         return false;
       }}
-      footer={<FriendKeys state={friendship?.state} />}
+      hints={[
+        ...friendHints(friendship?.state),
+        { key: "r", label: "refresh" },
+      ]}
     >
       {!signedIn ? (
         <SignedOut
@@ -229,44 +232,26 @@ export function Profile() {
       )}
 
       {status ? <text fg={theme.gold}>{status}</text> : null}
-
-      <HintBar hints={[{ key: "r", label: "refresh" }]} />
     </GameScreen>
   );
 }
 
-function FriendKeys({
-  state,
-}: {
-  state?: PublicProfile["friendship"]["state"];
-}) {
-  const theme = useUITheme();
-
+function friendHints(state?: PublicProfile["friendship"]["state"]): Hint[] {
   if (state === undefined || state === "self") {
-    return null;
+    return [];
   }
 
-  const key = (name: string, label: string) => (
-    <>
-      <span fg={theme.cream}>{name}</span>
-      <span fg={theme.faint}>{` ${label} `}</span>
-    </>
-  );
+  const hints: Record<typeof state, Hint[]> = {
+    none: [{ key: "f", label: "add friend" }],
+    requestReceived: [
+      { key: "f", label: "accept" },
+      { key: "d", label: "decline" },
+    ],
+    friends: [{ key: "x", label: "unfriend" }],
+    requestSent: [{ key: "x", label: "withdraw request" }],
+  };
 
-  return (
-    <>
-      {state === "none" ? key("f", "add friend") : null}
-      {state === "requestReceived" ? (
-        <>
-          {key("f", "accept")}
-          {key("d", "decline")}
-        </>
-      ) : null}
-      {state === "friends" ? key("x", "unfriend") : null}
-      {state === "requestSent" ? key("x", "withdraw request") : null}
-      {key("c", "challenge")}
-    </>
-  );
+  return [...hints[state], { key: "c", label: "challenge" }];
 }
 
 function Card({ profile }: { profile: PublicProfile }) {

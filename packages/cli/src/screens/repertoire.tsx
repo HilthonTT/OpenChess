@@ -9,7 +9,6 @@ import {
 } from "@openchess/shared";
 import { ErrorNotice } from "../components/error-notice";
 import { GameScreen } from "../components/game-screen";
-import { HintBar } from "../components/hint-bar";
 import { MatchView } from "../components/match-view";
 import { SignedOut } from "../components/signed-out";
 import { homeSquare, useBoardCursor } from "../hooks/use-board-cursor";
@@ -246,20 +245,13 @@ function LineList({ onDrill }: { onDrill: (line: RepertoireLine) => void }) {
               }`
       }
       width={WIDTH}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓</span>
-          <span fg={theme.faint}> browse </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> drill </span>
-          <span fg={theme.cream}>d</span>
-          <span fg={theme.faint}> next due </span>
-          <span fg={theme.cream}>x</span>
-          <span fg={theme.faint}> drop </span>
-          <span fg={theme.cream}>r</span>
-          <span fg={theme.faint}> refresh </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓", label: "browse" },
+        { key: "enter", label: "drill" },
+        { key: "d", label: "next due" },
+        { key: "x", label: "drop" },
+        { key: "r", label: "refresh" },
+      ]}
     >
       {error ? (
         <ErrorNotice title="Couldn't load your repertoire" message={error} />
@@ -280,14 +272,6 @@ function LineList({ onDrill }: { onDrill: (line: RepertoireLine) => void }) {
           />
         </>
       )}
-
-      <HintBar
-        hints={[
-          { key: "enter", label: "drill" },
-          { key: "d", label: "next due" },
-          { key: "r", label: "refresh" },
-        ]}
-      />
     </GameScreen>
   );
 }
@@ -667,26 +651,15 @@ function Drill({ line, onDone }: { line: RepertoireLine; onDone: () => void }) {
       subtitle={`${line.eco} · as ${you === "w" ? "White" : "Black"} · ${
         line.yourMoves
       } move${line.yourMoves === 1 ? "" : "s"} to find`}
-      width={WIDTH}
+      boardReserve={2}
+      escapeLabel="list"
       onEscape={handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> play </span>
-          {phase.kind === "done" ? null : (
-            <>
-              <span fg={theme.cream}>s</span>
-              <span fg={theme.faint}> show me </span>
-            </>
-          )}
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-          <span fg={theme.cream}>esc</span>
-          <span fg={theme.faint}> list </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "play" },
+        ...(phase.kind === "done" ? [] : [{ key: "s", label: "show me" }]),
+        { key: "f", label: "flip" },
+      ]}
     >
       <MatchView
         onSquareClick={clickSquare}

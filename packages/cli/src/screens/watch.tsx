@@ -11,14 +11,10 @@ import { useKeyboard } from "@opentui/react";
 import { Board } from "../components/board";
 import { ErrorNotice } from "../components/error-notice";
 import { GameScreen } from "../components/game-screen";
-import {
-  CapturedSummary,
-  MoveList,
-  describeStatus,
-} from "../components/game-panels";
+import { describeStatus } from "../components/game-panels";
 import { HintBar } from "../components/hint-bar";
 import { ChatLog, PhrasePicker } from "../components/chat-panel";
-import { ClockLine, orientClocks } from "../components/match-view";
+import { orientClocks, SidePanel } from "../components/match-view";
 import { SignedOut } from "../components/signed-out";
 import { copyFen, copyPgn, serverPgnDetails } from "../lib/copy-game";
 import { subscribeToSpectatorGame } from "../lib/game-events";
@@ -484,21 +480,15 @@ function SpectatorBoard({
   return (
     <GameScreen
       title={`${TITLE} · ${faceName(game.white)} vs ${faceName(game.black)}`}
-      width={WIDTH}
+      boardReserve={5}
+      escapeLabel="list"
       onEscape={handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-          <span fg={theme.cream}>y</span>
-          <span fg={theme.faint}> copy </span>
-          <span fg={theme.cream}>t</span>
-          <span fg={theme.faint}> say </span>
-        </>
-      }
+      hints={[
+        { key: "f", label: "flip" },
+        { key: "y", label: "copy" },
+        { key: "t", label: "say" },
+      ]}
     >
-      {clocks ? <ClockLine row={clocks.top} /> : null}
-
       <box flexDirection="row" gap={2}>
         <Board
           board={board.position.board}
@@ -509,12 +499,8 @@ function SpectatorBoard({
           checkSquare={checkSquare}
           flipped={flipped}
         />
-        <MoveList game={board} />
+        <SidePanel game={board} clocks={clocks} />
       </box>
-
-      <CapturedSummary game={board} />
-
-      {clocks ? <ClockLine row={clocks.bottom} /> : null}
 
       <text fg={over ? theme.gold : theme.dim}>{status()}</text>
 

@@ -774,80 +774,48 @@ export function OnlineMatch({
   return (
     <GameScreen
       title={`${TITLE}${speed ? ` · ${speed}` : ""} · vs ${opponentDisplay}`}
-      width={58}
+      boardReserve={5}
       onEscape={handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> select </span>
-          <span fg={theme.cream}>x</span>
-          <span fg={theme.faint}> resign </span>
-          {over ? null : theirDrawOffer ? (
-            <>
-              <span fg={theme.cream}>d</span>
-              <span fg={theme.faint}> accept draw </span>
-              <span fg={theme.cream}>n</span>
-              <span fg={theme.faint}> decline </span>
-            </>
-          ) : myDrawOffer ? (
-            <>
-              <span fg={theme.cream}>n</span>
-              <span fg={theme.faint}> withdraw draw </span>
-            </>
-          ) : (
-            <>
-              <span fg={theme.cream}>d</span>
-              <span fg={theme.faint}> draw </span>
-            </>
-          )}
-          {over ? null : theirTakeback ? (
-            <>
-              <span fg={theme.cream}>u</span>
-              <span fg={theme.faint}> give move back </span>
-              <span fg={theme.cream}>n</span>
-              <span fg={theme.faint}> refuse </span>
-            </>
-          ) : myTakeback ? (
-            <>
-              <span fg={theme.cream}>n</span>
-              <span fg={theme.faint}> withdraw takeback </span>
-            </>
-          ) : canAskTakeback ? (
-            <>
-              <span fg={theme.cream}>u</span>
-              <span fg={theme.faint}> take back </span>
-            </>
-          ) : null}
-          {claimAvailable ? (
-            <>
-              <span fg={theme.cream}>c</span>
-              <span fg={theme.faint}> claim win </span>
-            </>
-          ) : null}
-          <span fg={theme.cream}>t</span>
-          <span fg={theme.faint}> say </span>
-          {over ? (
-            <>
-              <span fg={theme.cream}>a</span>
-              <span fg={theme.faint}> analyze </span>
-              <span fg={theme.cream}>y</span>
-              <span fg={theme.faint}> copy </span>
-              {server.result === "ABORTED" ? null : (
-                <>
-                  <span fg={theme.cream}>p</span>
-                  <span fg={theme.faint}> rematch </span>
-                </>
-              )}
-            </>
-          ) : null}
-          <span fg={theme.cream}>r</span>
-          <span fg={theme.faint}> new game </span>
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "select" },
+        { key: "x", label: "resign" },
+        ...(over
+          ? []
+          : theirDrawOffer
+            ? [
+                { key: "d", label: "accept draw" },
+                { key: "n", label: "decline" },
+              ]
+            : myDrawOffer
+              ? [{ key: "n", label: "withdraw draw" }]
+              : [{ key: "d", label: "draw" }]),
+        ...(over
+          ? []
+          : theirTakeback
+            ? [
+                { key: "u", label: "give move back" },
+                { key: "n", label: "refuse" },
+              ]
+            : myTakeback
+              ? [{ key: "n", label: "withdraw takeback" }]
+              : canAskTakeback
+                ? [{ key: "u", label: "take back" }]
+                : []),
+        ...(claimAvailable ? [{ key: "c", label: "claim win" }] : []),
+        { key: "t", label: "say" },
+        ...(over
+          ? [
+              { key: "a", label: "analyze" },
+              { key: "y", label: "copy" },
+              ...(server.result === "ABORTED"
+                ? []
+                : [{ key: "p", label: "rematch" }]),
+            ]
+          : []),
+        { key: "r", label: "new game" },
+        { key: "f", label: "flip" },
+      ]}
     >
       <MatchView
         onSquareClick={clickSquare}

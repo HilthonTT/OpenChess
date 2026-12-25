@@ -588,36 +588,22 @@ function ServerMatch({ initial }: { initial: ServerGame }) {
       title={`Play vs AI · ${
         server.personality ? PERSONALITIES[server.personality].name : "Engine"
       }${server.variant === "CHESS960" ? " · Chess960" : ""}`}
-      width={58}
+      boardReserve={1}
       onEscape={handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> select </span>
-          <span fg={theme.cream}>x</span>
-          <span fg={theme.faint}> resign </span>
-          {over ? null : (
-            <>
-              <span fg={theme.cream}>u</span>
-              <span fg={theme.faint}> take back </span>
-            </>
-          )}
-          {over ? (
-            <>
-              <span fg={theme.cream}>a</span>
-              <span fg={theme.faint}> analyze </span>
-              <span fg={theme.cream}>y</span>
-              <span fg={theme.faint}> copy </span>
-            </>
-          ) : null}
-          <span fg={theme.cream}>r</span>
-          <span fg={theme.faint}> new </span>
-          <span fg={theme.cream}>f</span>
-          <span fg={theme.faint}> flip </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "select" },
+        { key: "x", label: "resign" },
+        ...(over ? [] : [{ key: "u", label: "take back" }]),
+        ...(over
+          ? [
+              { key: "a", label: "analyze" },
+              { key: "y", label: "copy" },
+            ]
+          : []),
+        { key: "r", label: "new" },
+        { key: "f", label: "flip" },
+      ]}
     >
       <MatchView
         onSquareClick={clickSquare}

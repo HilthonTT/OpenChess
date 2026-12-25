@@ -18,6 +18,15 @@ const css = (c) => {
   const v = [b[0], b[1], b[2], b[3]].map((x) => (x <= 1 ? x * 255 : x));
   return `rgba(${v[0] | 0},${v[1] | 0},${v[2] | 0},${(v[3] / 255).toFixed(3)})`;
 };
+// Block characters fill their part of the cell exactly, as terminals draw them;
+// a font would leave seams. [left, top, width, height] in fractions of a cell.
+const BLOCKS = {
+  "█": [0, 0, 1, 1],
+  "▀": [0, 0, 1, 0.5],
+  "▄": [0, 0.5, 1, 0.5],
+  "▌": [0, 0, 0.5, 1],
+  "▐": [0.5, 0, 0.5, 1],
+};
 const esc = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -44,7 +53,11 @@ function html({ cols, rows, lines }) {
       const chars = [...span.text.replace(/[︎️]/g, "")];
       backs += `<div style="left:${x * CELL_W}px;top:${y * CELL_H}px;width:${span.width * CELL_W}px;background:${back}" class="r"></div>`;
       for (const ch of chars) {
-        if (ch !== " ") {
+        const block = BLOCKS[ch];
+        if (block) {
+          const [left, top, width, height] = block;
+          backs += `<div style="left:${(x + left) * CELL_W}px;top:${(y + top) * CELL_H}px;width:${width * CELL_W}px;height:${height * CELL_H}px;background:${fg}" class="r"></div>`;
+        } else if (ch !== " ") {
           glyphs += `<div class="c${/[♔-♟]/.test(ch) ? " p" : ""}" style="left:${x * CELL_W}px;top:${y * CELL_H}px;color:${fg};${style}">${esc(ch)}︎</div>`;
         }
         x++;

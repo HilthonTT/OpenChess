@@ -10,6 +10,7 @@ import type { MenuItem } from "./types";
 export const MENU_ITEMS: MenuItem[] = [
   {
     id: "local",
+    section: "Play",
     title: "Local 1v1",
     icon: "♙",
     description: "Two players sharing one keyboard",
@@ -19,6 +20,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "online",
+    section: "Play",
     title: "Online 1v1",
     icon: "♞",
     description: "Challenge a player over the network",
@@ -28,6 +30,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "ai",
+    section: "Play",
     title: "Play vs AI",
     icon: "♛",
     description: "Test your skill against the engine",
@@ -36,7 +39,18 @@ export const MENU_ITEMS: MenuItem[] = [
     },
   },
   {
+    id: "challenges",
+    section: "Play",
+    title: "Challenges",
+    icon: "⚔",
+    description: "Challenge a friend, or take one on",
+    action(ctx) {
+      ctx.navigate("/challenges");
+    },
+  },
+  {
     id: "puzzles",
+    section: "Train",
     title: "Puzzles",
     icon: "◈",
     description: "Train tactics, one position at a time",
@@ -46,6 +60,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "rush",
+    section: "Train",
     title: "Puzzle Rush",
     icon: "⏱",
     description: "Race the clock, three mistakes",
@@ -55,6 +70,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "collections",
+    section: "Train",
     title: "Collections",
     icon: "▣",
     description: "Sets of puzzles, one motif at a time",
@@ -63,61 +79,8 @@ export const MENU_ITEMS: MenuItem[] = [
     },
   },
   {
-    id: "challenges",
-    title: "Challenges",
-    icon: "⚔",
-    description: "Challenge a friend, or take one on",
-    action(ctx) {
-      ctx.navigate("/challenges");
-    },
-  },
-  {
-    id: "friends",
-    title: "Friends",
-    icon: "◆",
-    description: "Who's around, and who's asked",
-    action(ctx) {
-      ctx.navigate("/friends");
-    },
-  },
-  {
-    id: "watch",
-    title: "Watch",
-    icon: "◉",
-    description: "Look in on a game in progress",
-    action(ctx) {
-      ctx.navigate("/watch");
-    },
-  },
-  {
-    id: "leaderboard",
-    title: "Leaderboard",
-    icon: "♔",
-    description: "See where you rank",
-    action(ctx) {
-      ctx.navigate("/leaderboard");
-    },
-  },
-  {
-    id: "achievements",
-    title: "Achievements",
-    icon: "★",
-    description: "Trophies you have earned",
-    action(ctx) {
-      ctx.navigate("/achievements");
-    },
-  },
-  {
-    id: "stats",
-    title: "Stats",
-    icon: "♖",
-    description: "Your record, rating and streaks",
-    action(ctx) {
-      ctx.navigate("/stats");
-    },
-  },
-  {
     id: "analysis",
+    section: "Train",
     title: "Analysis",
     icon: "⌕",
     description: "Review a finished game with the engine",
@@ -127,6 +90,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "explorer",
+    section: "Train",
     title: "Openings",
     icon: "❖",
     description: "Walk the book, by name or by move",
@@ -136,6 +100,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "repertoire",
+    section: "Train",
     title: "Repertoire",
     icon: "⌸",
     description: "Drill the openings you keep",
@@ -144,7 +109,58 @@ export const MENU_ITEMS: MenuItem[] = [
     },
   },
   {
+    id: "friends",
+    section: "Community",
+    title: "Friends",
+    icon: "◆",
+    description: "Who's around, and who's asked",
+    action(ctx) {
+      ctx.navigate("/friends");
+    },
+  },
+  {
+    id: "watch",
+    section: "Community",
+    title: "Watch",
+    icon: "◉",
+    description: "Look in on a game in progress",
+    action(ctx) {
+      ctx.navigate("/watch");
+    },
+  },
+  {
+    id: "leaderboard",
+    section: "Community",
+    title: "Leaderboard",
+    icon: "♔",
+    description: "See where you rank",
+    action(ctx) {
+      ctx.navigate("/leaderboard");
+    },
+  },
+  {
+    id: "achievements",
+    section: "Account",
+    title: "Achievements",
+    icon: "★",
+    description: "Trophies you have earned",
+    action(ctx) {
+      ctx.navigate("/achievements");
+    },
+  },
+  {
+    id: "stats",
+    section: "Account",
+    title: "Stats",
+    icon: "♖",
+    description: "Your record, rating and streaks",
+    action(ctx) {
+      ctx.navigate("/stats");
+    },
+  },
+  {
     id: "store",
+    section: "Account",
     title: "Store",
     icon: "¤",
     description: "Spend coins on titles",
@@ -154,6 +170,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "upgrade",
+    section: "Account",
     title: "Go Premium",
     icon: "♕",
     description: "Subscribe, or manage your plan",
@@ -198,7 +215,7 @@ export function createAuthMenuItem(status: AuthStatus): MenuItem {
         icon: "⏻",
         title: "Sign out",
         description: "Forget the token on this machine",
-        dividerBefore: true,
+        section: "Account",
         action(ctx) {
           ctx.auth.signOut();
           ctx.toast.show({ message: "Signed out.", variant: "info" });
@@ -211,7 +228,7 @@ export function createAuthMenuItem(status: AuthStatus): MenuItem {
         icon: "⏻",
         title: "Sign in",
         description: "Opens your browser to authorize",
-        dividerBefore: true,
+        section: "Account",
         async action(ctx) {
           try {
             const profile = await ctx.auth.signIn();
@@ -238,7 +255,7 @@ export function createAuthMenuItem(status: AuthStatus): MenuItem {
         title: "Checking session…",
         description: "Verifying your saved token",
         disabled: true,
-        dividerBefore: true,
+        section: "Account",
       };
 
     case "signing-in":
@@ -248,7 +265,7 @@ export function createAuthMenuItem(status: AuthStatus): MenuItem {
         title: "Waiting for your browser…",
         description: "Finish in the tab we opened",
         disabled: true,
-        dividerBefore: true,
+        section: "Account",
       };
   }
 }

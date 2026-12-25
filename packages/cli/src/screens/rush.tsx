@@ -214,16 +214,11 @@ function Lobby({
       title={TITLE}
       subtitle={SUBTITLE}
       width={WIDTH}
-      footer={
-        <>
-          <span fg={theme.cream}>1-3</span>
-          <span fg={theme.faint}> start </span>
-          <span fg={theme.cream}>←→</span>
-          <span fg={theme.faint}> browse </span>
-          <span fg={theme.cream}>esc</span>
-          <span fg={theme.faint}> back </span>
-        </>
-      }
+      escapeLabel="back"
+      hints={[
+        { key: "1-3", label: "start" },
+        { key: "←→", label: "browse" },
+      ]}
     >
       {error ? (
         <ErrorNotice title="Couldn't start a run" message={error} />
@@ -499,27 +494,15 @@ function RunBoard({
             } to find`
           : SUBTITLE
       }
-      width={WIDTH}
+      boardReserve={2}
       onEscape={selection.handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> play </span>
-          {over ? (
-            <>
-              <span fg={theme.cream}>n</span>
-              <span fg={theme.faint}> again </span>
-            </>
-          ) : (
-            <>
-              <span fg={theme.cream}>x</span>
-              <span fg={theme.faint}> stop </span>
-            </>
-          )}
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "play" },
+        ...(over
+          ? [{ key: "n", label: "again" }]
+          : [{ key: "x", label: "stop" }]),
+      ]}
     >
       <box flexDirection="row" width="100%" justifyContent="space-between">
         <text>

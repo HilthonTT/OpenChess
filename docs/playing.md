@@ -43,7 +43,7 @@ The CLI reads three environment variables: `API_URL` (default
 
 ## Keys
 
-Pick a screen with `↑↓` and `enter`, or press the number beside it — the first
+Pick a screen with the arrow keys and `enter`, or press the number beside it — the first
 nine carry one. **`ctrl + k` opens any screen by name**, from wherever you already
 are. `ctrl + .` opens the theme picker, `ctrl + l` signs you in or out, `q` quits.
 
@@ -68,7 +68,10 @@ describes the reading that is *live*.
 
 Selecting dots the squares a piece may move to and highlights what it may capture;
 promotions prompt for `Q`, `R`, `B`, `N`. On a clocked game each side's time shows
-above and below the board, and a fallen flag ends it.
+beside the board, and a fallen flag ends it.
+
+The board is drawn at full size from 80×24 up, as long as what the screen shows
+around it fits too; in a smaller terminal it shrinks to one line a rank.
 
 | Screen | Its own keys |
 | --- | --- |

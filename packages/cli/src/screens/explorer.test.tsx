@@ -50,7 +50,7 @@ describe("opening explorer", () => {
     const frame = app.frame();
 
     expect(frame).toContain("Opening Explorer");
-    expect(frame).toContain("A   B   C   D   E   F   G   H");
+    expect(frame).toContain("a    b    c    d    e    f    g    h");
     expect(frame).toContain("Continuations");
     expect(frame).toContain("The starting position");
     expect(frame).toContain("e4");
@@ -133,7 +133,7 @@ describe("opening explorer", () => {
     const app = await renderApp("/explorer");
     await app.type("f");
 
-    expect(app.frame()).toContain("H   G   F   E   D   C   B   A");
+    expect(app.frame()).toContain("h    g    f    e    d    c    b    a");
   });
 
   test("slash opens the opening search", async () => {

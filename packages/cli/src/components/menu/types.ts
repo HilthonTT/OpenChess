@@ -10,12 +10,15 @@ export type MenuItemContext = {
   auth: AuthContextValue;
 };
 
+export const MENU_SECTIONS = ["Play", "Train", "Community", "Account"] as const;
+
 export type MenuItem = {
   id: string;
+  /** The heading it sits under in the menu. */
+  section?: (typeof MENU_SECTIONS)[number];
   icon: string;
   title: string;
   description: string;
   action?: (ctx: MenuItemContext) => void | Promise<void>;
   disabled?: boolean;
-  dividerBefore?: boolean;
 };
