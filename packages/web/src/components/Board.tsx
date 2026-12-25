@@ -15,6 +15,8 @@ import { Piece } from "./Piece";
 
 export type BoardProps = {
   position: Position;
+  /** How many moves led here; stepping forward by one slides the piece. */
+  ply: number;
   orientation: Color;
   /** The side the user may move right now, or null when input is locked. */
   movable: Color | null;
@@ -22,7 +24,6 @@ export type BoardProps = {
   lastMove: { from: number; to: number } | null;
   check: number | null;
   promotion: { square: number; color: Color } | null;
-  showTargets: boolean;
   onMove: (from: number, to: number) => void;
   onPromote: (piece: PromotionPiece | null) => void;
 };
@@ -36,6 +37,13 @@ type Drag = {
 
 const PROMOTION_ORDER: PromotionPiece[] = ["q", "n", "r", "b"];
 
+const PROMOTION_NAMES: Record<PromotionPiece, string> = {
+  q: "queen",
+  n: "knight",
+  r: "rook",
+  b: "bishop",
+};
+
 /** Board index (0 = a8) to its row and column on screen. */
 function cellOf(square: number, orientation: Color) {
   const row = Math.floor(square / 8);
@@ -45,29 +53,42 @@ function cellOf(square: number, orientation: Color) {
 
 export function Board({
   position,
+  ply,
   orientation,
   movable,
   legalMoves,
   lastMove,
   check,
   promotion,
-  showTargets,
   onMove,
   onPromote,
 }: BoardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [dropped, setDropped] = useState(false);
+  const [shown, setShown] = useState({ position, ply, slide: false });
+
+  // A new position makes any selection stale: without this, a square picked
+  // before a new game or a takeback would still be selected in the next one.
+  if (shown.position !== position) {
+    setShown({ position, ply, slide: ply === shown.ply + 1 && !dropped });
+    setSelected(null);
+    setDrag(null);
+    setDropped(false);
+  }
 
   const active = movable !== null && promotion === null;
   const selection = active ? selected : null;
 
   const targets = useMemo(() => {
     if (selection === null) {
-      return new Set<number>();
+      return new Map<number, Move>();
     }
-    return new Set(
-      legalMoves.filter((move) => move.from === selection).map((m) => m.to),
+    return new Map(
+      legalMoves
+        .filter((move) => move.from === selection)
+        .map((move) => [move.to, move]),
     );
   }, [legalMoves, selection]);
 
@@ -131,7 +152,8 @@ export function Board({
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
-    if (!drag) {
+    if (!drag || !active) {
+      setDrag(null);
       return;
     }
     const square = squareAtPoint(event.clientX, event.clientY);
@@ -143,6 +165,7 @@ export function Board({
       isTarget(drag.from, square)
     ) {
       setSelected(null);
+      setDropped(true);
       onMove(drag.from, square);
     } else if (square === drag.from && drag.wasSelected) {
       setSelected(null);
@@ -167,11 +190,26 @@ export function Board({
     if (check === square) {
       classes.push("sq-check");
     }
-    if (showTargets && targets.has(square)) {
-      classes.push(isPiece(content) ? "sq-capture" : "sq-target");
+    // Asked of the move, not the square: en passant captures onto an empty
+    // square, and a Chess960 king castles onto its own rook.
+    const target = targets.get(square);
+    if (target) {
+      classes.push(target.captured !== null ? "sq-capture" : "sq-target");
     }
 
     const dragging = drag?.from === square;
+    const wrapClasses = ["piece-wrap"];
+    let slideFrom: React.CSSProperties | undefined;
+    if (dragging) {
+      wrapClasses.push("piece-dragging");
+    } else if (shown.slide && lastMove?.to === square) {
+      const origin = cellOf(lastMove.from, orientation);
+      wrapClasses.push("piece-slide");
+      slideFrom = {
+        "--dx": `${(origin.col - col) * 100}%`,
+        "--dy": `${(origin.row - row) * 100}%`,
+      } as React.CSSProperties;
+    }
 
     cells.push(
       <div
@@ -186,7 +224,11 @@ export function Board({
           <span className="coord coord-file">{FILES[square % 8]}</span>
         )}
         {isPiece(content) && (
-          <div className={`piece-wrap${dragging ? " piece-dragging" : ""}`}>
+          <div
+            key={lastMove?.to === square ? ply : "still"}
+            className={wrapClasses.join(" ")}
+            style={slideFrom}
+          >
             <Piece piece={content} />
           </div>
         )}
@@ -216,7 +258,7 @@ export function Board({
               type="button"
               className="promo-option"
               onClick={() => onPromote(type)}
-              aria-label={`Promote to ${type}`}
+              aria-label={`Promote to ${PROMOTION_NAMES[type]}`}
             >
               <Piece piece={toPiece(type, promotion.color)} />
             </button>

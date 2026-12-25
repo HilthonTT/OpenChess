@@ -5,24 +5,24 @@ import {
   STARTING_FEN,
   TIME_CONTROLS,
   TIME_CONTROL_KEYS,
-  createGame,
-  parsePgn,
   randomChess960Fen,
   type Color,
   type Game,
 } from "@openchess/shared";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { importGame } from "@/lib/import-game";
 import type { Config } from "@/lib/session";
+import { Icon } from "./Icon";
 
 type Props = {
   initial: Config;
-  canClose: boolean;
   onClose: () => void;
   onStart: (config: Config, game?: Game) => void;
 };
 
 type Side = Color | "random";
 
+/** Real radio inputs, so arrow keys and screen readers work as they should. */
 function Segmented<T extends string>({
   value,
   options,
@@ -34,25 +34,28 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
   label: string;
 }) {
+  const name = useId();
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          className={option.value === value ? "on" : undefined}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <fieldset className="field">
+      <legend>{label}</legend>
+      <div className="segmented">
+        {options.map((option) => (
+          <label key={option.value}>
+            <input
+              type="radio"
+              name={name}
+              checked={option.value === value}
+              onChange={() => onChange(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
-export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
+export function NewGameDialog({ initial, onClose, onStart }: Props) {
   const [mode, setMode] = useState(initial.mode);
   const [personality, setPersonality] = useState(initial.personality);
   const [side, setSide] = useState<Side>(initial.human);
@@ -60,6 +63,15 @@ export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
   const [time, setTime] = useState(initial.time);
   const [importText, setImportText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const botName = useId();
+
+  // The native modal traps focus, closes on Escape and restores focus after.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   function start() {
     const human: Color =
@@ -71,14 +83,7 @@ export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
     const text = importText.trim();
     if (text) {
       try {
-        if (text.includes("[") || /\d\./.test(text)) {
-          const parsed = parsePgn(text);
-          startFen = parsed.startingFen;
-          game = parsed.game;
-        } else {
-          startFen = text;
-          game = createGame(text);
-        }
+        ({ startFen, game } = importGame(text));
       } catch (problem) {
         setError(
           problem instanceof Error ? problem.message : "Could not read that.",
@@ -91,65 +96,74 @@ export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
   }
 
   return (
-    <div className="overlay" onPointerDown={canClose ? onClose : undefined}>
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-game-title"
-        onPointerDown={(event) => event.stopPropagation()}
+    // A press on the backdrop lands on the dialog element itself.
+    <dialog
+      ref={dialogRef}
+      className="dialog"
+      aria-labelledby="new-game-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <form
+        className="dialog-body"
+        onSubmit={(event) => {
+          event.preventDefault();
+          start();
+        }}
       >
         <header className="dialog-head">
           <h2 id="new-game-title">New game</h2>
-          {canClose && (
-            <button
-              type="button"
-              className="icon-button"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              ×
-            </button>
-          )}
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <Icon name="close" />
+          </button>
         </header>
 
-        <section className="field">
-          <span className="field-label">Opponent</span>
+        <div className="dialog-scroll">
           <Segmented
             label="Opponent"
             value={mode}
             onChange={setMode}
             options={[
               { value: "ai", label: "Computer" },
-              { value: "local", label: "Pass & play" },
+              { value: "local", label: "Pass and play" },
             ]}
           />
-        </section>
 
-        {mode === "ai" && (
-          <>
-            <section className="field">
-              <span className="field-label">Engine personality</span>
-              <div className="personalities">
-                {PERSONALITY_LIST.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={`personality${entry.id === personality ? " on" : ""}`}
-                    onClick={() => setPersonality(entry.id)}
-                  >
-                    <span className="personality-top">
-                      <strong>{entry.name}</strong>
-                      <span className="elo">{entry.elo}</span>
-                    </span>
-                    <span className="personality-blurb">{entry.blurb}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
+          {mode === "ai" && (
+            <>
+              <fieldset className="field">
+                <legend>Bot</legend>
+                <div className="bots">
+                  {PERSONALITY_LIST.map((entry) => (
+                    <label key={entry.id} className="bot">
+                      <input
+                        type="radio"
+                        name={botName}
+                        checked={entry.id === personality}
+                        onChange={() => setPersonality(entry.id)}
+                      />
+                      <span className="bot-top">
+                        <strong>{entry.name}</strong>
+                        <span className="rating">{entry.elo}</span>
+                      </span>
+                      <span className="bot-blurb">{entry.blurb}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
 
-            <section className="field">
-              <span className="field-label">Play as</span>
               <Segmented
                 label="Play as"
                 value={side}
@@ -160,25 +174,9 @@ export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
                   { value: "b", label: "Black" },
                 ]}
               />
-            </section>
-          </>
-        )}
+            </>
+          )}
 
-        <section className="field">
-          <span className="field-label">Variant</span>
-          <Segmented
-            label="Variant"
-            value={variant}
-            onChange={setVariant}
-            options={[
-              { value: "standard", label: "Standard" },
-              { value: "chess960", label: "Chess960" },
-            ]}
-          />
-        </section>
-
-        <section className="field">
-          <span className="field-label">Clock</span>
           <Segmented
             label="Clock"
             value={time}
@@ -191,27 +189,47 @@ export function NewGameDialog({ initial, canClose, onClose, onStart }: Props) {
               })),
             ]}
           />
-        </section>
 
-        <details className="field import">
-          <summary>Start from a FEN or PGN</summary>
-          <textarea
-            value={importText}
-            onChange={(event) => {
-              setImportText(event.target.value);
-              setError(null);
-            }}
-            placeholder="Paste a FEN or a PGN. It overrides the variant."
-            rows={4}
-            spellCheck={false}
+          <Segmented
+            label="Starting position"
+            value={variant}
+            onChange={setVariant}
+            options={[
+              { value: "standard", label: "Standard" },
+              { value: "chess960", label: "Chess960" },
+            ]}
           />
-          {error && <p className="error">{error}</p>}
-        </details>
 
-        <button type="button" className="primary wide" onClick={start}>
-          Start game
-        </button>
-      </div>
-    </div>
+          <details className="import">
+            <summary>Start from a FEN or PGN</summary>
+            <textarea
+              aria-label="FEN or PGN"
+              value={importText}
+              onChange={(event) => {
+                setImportText(event.target.value);
+                setError(null);
+              }}
+              placeholder="Paste it here. It replaces the starting position above."
+              rows={4}
+              spellCheck={false}
+            />
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </details>
+        </div>
+
+        <footer className="dialog-foot">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button primary">
+            Start game
+          </button>
+        </footer>
+      </form>
+    </dialog>
   );
 }

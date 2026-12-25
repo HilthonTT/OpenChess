@@ -1,14 +1,14 @@
 "use client";
 
 import {
+  PERSONALITIES,
+  STARTING_FEN,
   capturedPieces,
   findKing,
   findLegalMove,
   findUciMove,
-  formatClock,
   isInCheck,
   materialBalance,
-  movePairs,
   needsPromotion,
   openingOf,
   randomChess960Fen,
@@ -16,7 +16,6 @@ import {
   toPgn,
   type Color,
   type Game,
-  type Piece as PieceCode,
   type PromotionPiece,
 } from "@openchess/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -37,57 +36,13 @@ import {
 } from "@/lib/session";
 import { useAi } from "@/lib/use-ai";
 import { Board } from "./Board";
+import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { MoveList } from "./MoveList";
 import { NewGameDialog } from "./NewGameDialog";
-import { Piece } from "./Piece";
+import { PlayerBar } from "./PlayerBar";
 
-function PlayerBar({
-  name,
-  color,
-  captured,
-  advantage,
-  clock,
-  active,
-  thinking,
-}: {
-  name: string;
-  color: Color;
-  captured: PieceCode[];
-  advantage: number;
-  clock: number | null;
-  active: boolean;
-  thinking: boolean;
-}) {
-  const low = clock !== null && clock < 20_000;
-  return (
-    <div className={`player${active ? " player-active" : ""}`}>
-      <span className={`swatch swatch-${color}`} aria-hidden="true" />
-      <div className="player-info">
-        <span className="player-name">
-          {name}
-          {thinking && <span className="thinking">thinking…</span>}
-        </span>
-        <span className="captured">
-          {captured.map((piece, index) => (
-            // Captured pieces repeat and never reorder, so position is identity.
-            // biome-ignore lint/suspicious/noArrayIndexKey: stable list
-            <span key={index} className="captured-piece">
-              <Piece piece={piece} />
-            </span>
-          ))}
-          {advantage > 0 && <span className="advantage">+{advantage}</span>}
-        </span>
-      </div>
-      {clock !== null && (
-        <span
-          className={`clock${active ? " clock-running" : ""}${low ? " clock-low" : ""}`}
-        >
-          {formatClock(clock)}
-        </span>
-      )}
-    </div>
-  );
-}
+const REPO = "https://github.com/HilthonTT/OpenChess";
 
 function resultText(result: string, config: Config): string {
   if (result === "1/2-1/2") {
@@ -123,7 +78,18 @@ export function ChessApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const ai = useAi();
-  const moveListRef = useRef<HTMLOListElement>(null);
+  // The finished game whose result card has been put away.
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flash = useCallback((message: string) => {
+    // Restart the countdown, or an earlier toast's timer cuts this one short.
+    if (toastTimer.current) {
+      clearTimeout(toastTimer.current);
+    }
+    setToast(message);
+    toastTimer.current = setTimeout(() => setToast(null), 2400);
+  }, []);
 
   const { game, config } = session;
   const ending = endingOf(session);
@@ -137,8 +103,6 @@ export function ChessApp() {
       setOrientation(
         restored.config.mode === "ai" ? restored.config.human : "w",
       );
-    } else {
-      setDialogOpen(true);
     }
     setReady(true);
   }, []);
@@ -147,6 +111,17 @@ export function ChessApp() {
     if (ready) {
       save(session);
     }
+  }, [ready, session]);
+
+  // The session only changes when a move is made, so bank the running clock on
+  // the way out as well.
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    const onHide = () => save(session);
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
   }, [ready, session]);
 
   // Tick the clocks, and flag whoever runs out.
@@ -182,7 +157,7 @@ export function ChessApp() {
     const fen = toFen(game.position);
     const history = game.history.map((entry) => toFen(entry.before));
 
-    ai.think(fen, history, config.personality).then((uci) => {
+    const reply = (uci: string | null) => {
       if (cancelled || uci === null) {
         return;
       }
@@ -201,6 +176,12 @@ export function ChessApp() {
         });
         setThinking(false);
       }, wait);
+    };
+    ai.think(fen, history, config.personality).then(reply, () => {
+      if (!cancelled) {
+        setThinking(false);
+        flash("The engine stopped. Take back a move to try again.");
+      }
     });
 
     return () => {
@@ -215,19 +196,6 @@ export function ChessApp() {
       setOrientation(turn);
     }
   }, [autoFlip, config.mode, turn]);
-
-  // Follow the newest move in the move list.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run per new move
-  useEffect(() => {
-    if (viewPly === null && moveListRef.current) {
-      moveListRef.current.scrollTop = moveListRef.current.scrollHeight;
-    }
-  }, [viewPly, ply]);
-
-  const flash = useCallback((message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(null), 1800);
-  }, []);
 
   const viewing = viewPly !== null && viewPly < ply;
   const shownPly = viewing ? viewPly : ply;
@@ -256,6 +224,8 @@ export function ChessApp() {
     setSession((current) => applyMove(current, move, Date.now()));
   }
 
+  const picking = promotion !== null && movable !== null;
+
   function handleMove(from: number, to: number) {
     if (needsPromotion(game, from, to)) {
       setPromotion({ from, to });
@@ -273,17 +243,26 @@ export function ChessApp() {
 
   function startGame(next: Config, imported?: Game) {
     ai.cancel();
-    setSession(newSession(next, imported));
+    const created = newSession(next, imported);
+    setSession(created);
     setViewPly(null);
     setPromotion(null);
-    setOrientation(next.mode === "ai" ? next.human : "w");
+    setOrientation(
+      next.mode === "ai"
+        ? next.human
+        : autoFlip
+          ? created.game.position.turn
+          : "w",
+    );
     setDialogOpen(false);
   }
 
+  /** The same game again: sides swap after a result, not on a restart. */
   function rematch() {
+    const swapped: Color = config.human === "w" ? "b" : "w";
     startGame({
       ...config,
-      human: config.human === "w" ? "b" : "w",
+      human: ending ? swapped : config.human,
       startFen:
         config.variant === "chess960" ? randomChess960Fen() : config.startFen,
     });
@@ -335,9 +314,14 @@ export function ChessApp() {
     });
   }
 
-  // Arrow keys step through the game, f flips, z takes back.
-  const keyState = useRef({ ply, shownPly, viewing });
-  keyState.current = { ply, shownPly, viewing };
+  function showPly(to: number) {
+    setPromotion(null);
+    setViewPly(to >= ply ? null : Math.max(0, to));
+  }
+
+  // Arrow keys step through the game, f flips.
+  const keyState = useRef({ ply, shownPly, showPly, dialogOpen });
+  keyState.current = { ply, shownPly, showPly, dialogOpen };
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -345,8 +329,11 @@ export function ChessApp() {
         return;
       }
       const state = keyState.current;
-      const go = (to: number) =>
-        setViewPly(to >= state.ply ? null : Math.max(0, to));
+      // Leave Ctrl+F, Alt+Left and friends to the browser.
+      if (state.dialogOpen || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const go = state.showPly;
       switch (event.key) {
         case "ArrowLeft":
           go(state.shownPly - 1);
@@ -374,17 +361,24 @@ export function ChessApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const captured = useMemo(() => capturedPieces(game), [game]);
-  const balance = materialBalance(game.position);
+  // Material follows the board, so stepping back shows it as it stood then.
+  const captured = useMemo(
+    () => capturedPieces({ ...game, history: game.history.slice(0, shownPly) }),
+    [game, shownPly],
+  );
+  const balance = materialBalance(shownPosition);
   const opening = useMemo(() => openingOf(game), [game]);
-  const pairs = movePairs(game);
-  const firstIsBlack = game.history[0]?.before.turn === "b";
 
   const top: Color = orientation === "w" ? "b" : "w";
   const bottom: Color = orientation;
   const bar = (color: Color) => (
     <PlayerBar
       name={playerName(config, color)}
+      rating={
+        config.mode === "ai" && color !== config.human
+          ? PERSONALITIES[config.personality].elo
+          : null
+      }
       color={color}
       captured={color === "w" ? captured.byWhite : captured.byBlack}
       advantage={color === "w" ? balance : -balance}
@@ -401,27 +395,36 @@ export function ChessApp() {
       : config.mode === "ai"
         ? turn === config.human
           ? game.status === "check"
-            ? "Your move — you are in check"
+            ? "Your move, you are in check"
             : "Your move"
           : "Waiting…"
-        : `${turn === "w" ? "White" : "Black"} to move${game.status === "check" ? " — check" : ""}`;
+        : `${turn === "w" ? "White" : "Black"} to move${game.status === "check" ? ", in check" : ""}`;
+
+  const unnamed =
+    config.startFen !== STARTING_FEN
+      ? "Custom position"
+      : ply === 0
+        ? "Starting position"
+        : "No named opening";
+  const result = ending ? resultText(ending.result, config) : null;
+  const showResult = result !== null && !viewing && dismissed !== session.id;
 
   return (
     <div className="app">
       <header className="topbar">
-        <Logo />
-        <nav className="topbar-actions">
-          <a
-            className="ghost-link"
-            href="https://github.com/HilthonTT/OpenChess"
-            target="_blank"
-            rel="noreferrer"
-          >
+        <h1 aria-label="OpenChess">
+          <Logo />
+        </h1>
+        <nav className="topbar-actions" aria-label="Site">
+          <a className="text-link" href={`${REPO}/releases/latest`}>
+            Terminal app
+          </a>
+          <a className="text-link" href={REPO}>
             GitHub
           </a>
           <button
             type="button"
-            className="primary"
+            className="button primary"
             onClick={() => setDialogOpen(true)}
           >
             New game
@@ -430,142 +433,85 @@ export function ChessApp() {
       </header>
 
       <main className="layout">
-        <section className="board-column">
+        <section className="board-column" aria-label="Board">
           {bar(top)}
           <div className="board-holder">
             <Board
               position={shownPosition}
+              ply={shownPly}
               orientation={orientation}
               movable={movable}
               legalMoves={game.legalMoves}
               lastMove={shownLast}
               check={shownCheck}
-              promotion={
-                promotion ? { square: promotion.to, color: turn } : null
-              }
-              showTargets
+              promotion={picking ? { square: promotion.to, color: turn } : null}
               onMove={handleMove}
               onPromote={handlePromote}
             />
-            {ending && !viewing && !dialogOpen && (
-              <div className="result-card">
-                <span className="result-score">
-                  {ending.result.replace("1/2", "½")}
-                </span>
-                <strong>{resultText(ending.result, config)}</strong>
-                <span className="muted">{ending.reason}</span>
+            {ending && showResult && (
+              <div className="result-card" role="status">
                 <button
                   type="button"
-                  className="primary"
-                  onClick={() => setDialogOpen(true)}
+                  className="icon-button"
+                  onClick={() => setDismissed(session.id)}
+                  aria-label="Close result"
                 >
-                  Play again
+                  <Icon name="close" />
                 </button>
+                <span className="result-score">
+                  {ending.result.replaceAll("1/2", "½").replace("-", " – ")}
+                </span>
+                <strong>{result}</strong>
+                <span className="muted">{ending.reason}</span>
+                <div className="result-actions">
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={rematch}
+                  >
+                    Rematch
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => setDialogOpen(true)}
+                  >
+                    New game
+                  </button>
+                </div>
               </div>
             )}
           </div>
           {bar(bottom)}
         </section>
 
-        <aside className="panel">
-          <div className="card status-card">
-            <span className={`status-dot${ending ? " done" : ""}`} />
-            <div>
-              <div className="status-text">{status}</div>
-              <div className="muted small">
-                {config.variant === "chess960" ? "Chess960 · " : ""}
-                {opening
-                  ? `${opening.eco} ${opening.name}`
-                  : "Local game · nothing leaves this browser"}
-              </div>
-            </div>
+        <aside className="panel" aria-label="Game">
+          <div className="status">
+            <p className="status-text" aria-live="polite">
+              {status}
+            </p>
+            <p className="status-opening">
+              {config.variant === "chess960" && <span>Chess960</span>}
+              {opening ? (
+                <>
+                  <span className="eco">{opening.eco}</span>
+                  <span>{opening.name}</span>
+                </>
+              ) : (
+                config.variant === "standard" && <span>{unnamed}</span>
+              )}
+            </p>
           </div>
 
-          <div className="card moves-card">
-            <div className="card-head">
-              <span>Moves</span>
-              {viewing && (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setViewPly(null)}
-                >
-                  Back to game
-                </button>
-              )}
-            </div>
-            <ol className="moves" ref={moveListRef}>
-              {pairs.length === 0 && (
-                <li className="muted empty">No moves yet</li>
-              )}
-              {pairs.map((pair, row) => {
-                const whitePly = firstIsBlack ? row * 2 - 1 : row * 2;
-                const blackPly = whitePly + 1;
-                const cell = (san: string | null, at: number) =>
-                  san === null || san === "…" ? (
-                    <span className="san" />
-                  ) : (
-                    <button
-                      type="button"
-                      className={`san${shownPly === at + 1 ? " on" : ""}`}
-                      onClick={() => setViewPly(at + 1 >= ply ? null : at + 1)}
-                    >
-                      {san}
-                    </button>
-                  );
-                return (
-                  <li key={pair.number}>
-                    <span className="num">{pair.number}.</span>
-                    {cell(pair.white, whitePly)}
-                    {cell(pair.black, blackPly)}
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="nav">
-              <button
-                type="button"
-                onClick={() => setViewPly(0)}
-                disabled={shownPly === 0}
-                aria-label="First move"
-              >
-                ⏮
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewPly(Math.max(0, shownPly - 1))}
-                disabled={shownPly === 0}
-                aria-label="Previous move"
-              >
-                ◀
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setViewPly(shownPly + 1 >= ply ? null : shownPly + 1)
-                }
-                disabled={!viewing}
-                aria-label="Next move"
-              >
-                ▶
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewPly(null)}
-                disabled={!viewing}
-                aria-label="Last move"
-              >
-                ⏭
-              </button>
-            </div>
-          </div>
+          <MoveList game={game} shownPly={shownPly} onShow={showPly} />
 
-          <div className="card actions">
+          <div className="actions">
             <button
               type="button"
               onClick={handleUndo}
               disabled={ply === 0 || session.ending !== null}
             >
+              <Icon name="undo" />
               Take back
             </button>
             <button
@@ -574,7 +520,19 @@ export function ChessApp() {
                 setOrientation((current) => (current === "w" ? "b" : "w"))
               }
             >
+              <Icon name="flip" />
               Flip board
+            </button>
+            <button type="button" onClick={() => copy(pgn(), "PGN")}>
+              <Icon name="copy" />
+              Copy PGN
+            </button>
+            <button
+              type="button"
+              onClick={() => copy(toFen(shownPosition), "FEN")}
+            >
+              <Icon name="copy" />
+              Copy FEN
             </button>
             {config.mode === "local" ? (
               <button
@@ -584,14 +542,13 @@ export function ChessApp() {
                 }
                 disabled={ending !== null || ply === 0}
               >
+                <Icon name="draw" />
                 Agree draw
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => copy(toFen(shownPosition), "FEN")}
-              >
-                Copy FEN
+              <button type="button" onClick={rematch}>
+                <Icon name="rematch" />
+                {ending ? "Rematch" : "Restart"}
               </button>
             )}
             <button
@@ -600,43 +557,43 @@ export function ChessApp() {
               onClick={handleResign}
               disabled={ending !== null || ply === 0}
             >
+              <Icon name="flag" />
               Resign
             </button>
-            <button type="button" onClick={() => copy(pgn(), "PGN")}>
-              Copy PGN
-            </button>
-            {config.mode === "local" ? (
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={autoFlip}
-                  onChange={(event) => setAutoFlip(event.target.checked)}
-                />
-                Auto-flip
-              </label>
-            ) : (
-              <button type="button" onClick={rematch}>
-                Rematch
-              </button>
-            )}
           </div>
-
-          <p className="hint muted small">
-            Drag or click to move · ← → step through moves · F flips
-          </p>
+          {config.mode === "local" && (
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={autoFlip}
+                onChange={(event) => setAutoFlip(event.target.checked)}
+              />
+              Turn the board to whoever is moving
+            </label>
+          )}
         </aside>
       </main>
+
+      <footer className="footer">
+        <p>
+          The engine runs in your browser. Games are saved on this device only.
+        </p>
+        <p className="shortcuts">
+          <kbd>←</kbd> <kbd>→</kbd> step through moves <kbd>F</kbd> flip board
+        </p>
+      </footer>
 
       {dialogOpen && (
         <NewGameDialog
           initial={config}
-          canClose={ready}
           onClose={() => setDialogOpen(false)}
           onStart={startGame}
         />
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <div className="toast-region" role="status">
+        {toast && <div className="toast">{toast}</div>}
+      </div>
     </div>
   );
 }
