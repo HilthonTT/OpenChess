@@ -1,6 +1,5 @@
 // Turns frames recorded by record.tsx into PNG stills and GIFs.
-// Needs playwright-core, gifenc and pngjs (resolvable from here or via
-// NODE_PATH) and a Chromium (CHROMIUM=path).
+// Needs playwright-core, gifenc and pngjs (resolvable from here) and a Chromium (CHROMIUM=path).
 // Usage: node render.mjs <framesDir> <assetsDir>
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +23,10 @@ const esc = (s) =>
 
 function html({ cols, rows, lines }) {
   const bg = css(lines[0]?.spans[0]?.bg ?? [0, 0, 0, 255]);
-  let out = "";
+  // Backgrounds go down first: a chess glyph is wider than its cell, and the
+  // next cell's background would otherwise cut it in half.
+  let backs = "";
+  let glyphs = "";
   lines.forEach((line, y) => {
     let x = 0;
     for (const span of line.spans) {
@@ -40,10 +42,10 @@ function html({ cols, rows, lines }) {
       ].join(";");
       // One positioned cell per column, so fallback glyphs cannot shift the grid.
       const chars = [...span.text.replace(/[︎️]/g, "")];
-      out += `<div style="left:${x * CELL_W}px;top:${y * CELL_H}px;width:${span.width * CELL_W}px;background:${back}" class="r"></div>`;
+      backs += `<div style="left:${x * CELL_W}px;top:${y * CELL_H}px;width:${span.width * CELL_W}px;background:${back}" class="r"></div>`;
       for (const ch of chars) {
         if (ch !== " ") {
-          out += `<div class="c${/[♔-♟]/.test(ch) ? " p" : ""}" style="left:${x * CELL_W}px;top:${y * CELL_H}px;color:${fg};${style}">${esc(ch)}︎</div>`;
+          glyphs += `<div class="c${/[♔-♟]/.test(ch) ? " p" : ""}" style="left:${x * CELL_W}px;top:${y * CELL_H}px;color:${fg};${style}">${esc(ch)}︎</div>`;
         }
         x++;
       }
@@ -53,10 +55,10 @@ function html({ cols, rows, lines }) {
     html,body{margin:0;background:${bg}}
     #t{position:relative;margin:${PAD}px;width:${cols * CELL_W}px;height:${rows * CELL_H}px}
     .r{position:absolute;height:${CELL_H}px}
-    .c{position:absolute;width:${CELL_W}px;height:${CELL_H}px;line-height:${CELL_H}px;text-align:center;
+    .c{position:absolute;width:${CELL_W}px;height:${CELL_H}px;line-height:${CELL_H}px;display:flex;justify-content:center;
        font:17px "Cascadia Mono","Consolas","Segoe UI Symbol",monospace;white-space:pre;overflow:visible}
     .p{font:20px "Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:${CELL_H}px}
-  </style></head><body><div id="t">${out}</div></body></html>`;
+  </style></head><body><div id="t">${backs}${glyphs}</div></body></html>`;
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
