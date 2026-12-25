@@ -30,7 +30,15 @@ const BLOCKS = {
 const esc = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function html({ cols, rows, lines }) {
+function html({ cols, rows, pad, scale, lines }) {
+  // Edges land on whole pixels, or a fractional scale would leave seams.
+  const snap = (v) => Math.round(v * scale);
+  const rect = (x, y, w, h, color) => {
+    const [left, top] = [snap(x * CELL_W), snap(y * CELL_H)];
+    const width = snap((x + w) * CELL_W) - left;
+    const height = snap((y + h) * CELL_H) - top;
+    return `<div style="left:${left}px;top:${top}px;width:${width}px;height:${height}px;background:${color}" class="r"></div>`;
+  };
   const bg = css(lines[0]?.spans[0]?.bg ?? [0, 0, 0, 255]);
   // Backgrounds go down first: a chess glyph is wider than its cell, and the
   // next cell's background would otherwise cut it in half.
@@ -51,12 +59,12 @@ function html({ cols, rows, lines }) {
       ].join(";");
       // One positioned cell per column, so fallback glyphs cannot shift the grid.
       const chars = [...span.text.replace(/[︎️]/g, "")];
-      backs += `<div style="left:${x * CELL_W}px;top:${y * CELL_H}px;width:${span.width * CELL_W}px;background:${back}" class="r"></div>`;
+      backs += rect(x, y, span.width, 1, back);
       for (const ch of chars) {
         const block = BLOCKS[ch];
         if (block) {
           const [left, top, width, height] = block;
-          backs += `<div style="left:${(x + left) * CELL_W}px;top:${(y + top) * CELL_H}px;width:${width * CELL_W}px;height:${height * CELL_H}px;background:${fg}" class="r"></div>`;
+          backs += rect(x + left, y + top, width, height, fg);
         } else if (ch !== " ") {
           glyphs += `<div class="c${/[♔-♟]/.test(ch) ? " p" : ""}" style="left:${x * CELL_W}px;top:${y * CELL_H}px;color:${fg};${style}">${esc(ch)}︎</div>`;
         }
@@ -66,12 +74,13 @@ function html({ cols, rows, lines }) {
   });
   return `<!doctype html><html><head><style>
     html,body{margin:0;background:${bg}}
-    #t{position:relative;margin:${PAD}px;width:${cols * CELL_W}px;height:${rows * CELL_H}px}
-    .r{position:absolute;height:${CELL_H}px}
+    #t{position:relative;margin:${pad * scale}px;width:${cols * CELL_W * scale}px;height:${rows * CELL_H * scale}px}
+    #g{position:absolute;left:0;top:0;zoom:${scale}}
+    .r{position:absolute}
     .c{position:absolute;width:${CELL_W}px;height:${CELL_H}px;line-height:${CELL_H}px;display:flex;justify-content:center;
        font:17px "Cascadia Mono","Consolas","Segoe UI Symbol",monospace;white-space:pre;overflow:visible}
     .p{font:20px "Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:${CELL_H}px}
-  </style></head><body><div id="t">${backs}${glyphs}</div></body></html>`;
+  </style></head><body><div id="t">${backs}<div id="g">${glyphs}</div></div></body></html>`;
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
@@ -79,17 +88,23 @@ mkdirSync(ASSETS, { recursive: true });
 
 for (const file of readdirSync(FRAMES).filter((f) => f.endsWith(".json"))) {
   const name = file.replace(/\.json$/, "");
-  const { cols, rows, frames } = JSON.parse(readFileSync(join(FRAMES, file)));
+  const {
+    cols,
+    rows,
+    pad = PAD,
+    scale = 1,
+    frames,
+  } = JSON.parse(readFileSync(join(FRAMES, file)));
   const page = await browser.newPage({
     viewport: {
-      width: cols * CELL_W + PAD * 2,
-      height: rows * CELL_H + PAD * 2,
+      width: Math.round((cols * CELL_W + pad * 2) * scale),
+      height: Math.round((rows * CELL_H + pad * 2) * scale),
     },
     deviceScaleFactor: 1,
   });
   const shots = [];
   for (const f of frames) {
-    await page.setContent(html({ cols, rows, lines: f.lines }));
+    await page.setContent(html({ cols, rows, pad, scale, lines: f.lines }));
     shots.push(await page.screenshot());
     if (process.env.DUMP)
       writeFileSync(

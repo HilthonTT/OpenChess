@@ -1,6 +1,7 @@
 // Drives the TUI headlessly and records coloured frames for the README demos.
-// Usage: bun packages/cli/scripts/demo/record.tsx <outDir>
+// Usage: bun packages/cli/scripts/demo/record.tsx <outDir> [scene]
 // Then:  node packages/cli/scripts/demo/render.mjs <outDir> <assetsDir>
+// The "social-preview" scene belongs in assets/, the others in assets/demo/.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
@@ -11,6 +12,7 @@ import { createAppRouter } from "../../src/router";
 import { squareOnScreen } from "../../src/testing/board-frame";
 
 const OUT = process.argv[2] ?? "demo-frames";
+const ONLY = process.argv[3];
 mkdirSync(OUT, { recursive: true });
 
 const WIDTH = 100;
@@ -23,23 +25,28 @@ async function scene(
   argv: string[],
   script: (app: Awaited<ReturnType<typeof launch>>) => Promise<void>,
   height = HEIGHT,
+  {
+    cols = WIDTH,
+    ...image
+  }: { cols?: number; pad?: number; scale?: number } = {},
 ) {
-  const app = await launch(argv, height);
+  if (ONLY && ONLY !== name) return;
+  const app = await launch(argv, height, cols);
   await script(app);
   writeFileSync(
     join(OUT, `${name}.json`),
-    JSON.stringify({ cols: WIDTH, rows: height, frames: app.frames }),
+    JSON.stringify({ cols, rows: height, ...image, frames: app.frames }),
   );
   app.destroy();
   console.log(`${name}: ${app.frames.length} frames`);
 }
 
-async function launch(argv: string[], height: number) {
+async function launch(argv: string[], height: number, width = WIDTH) {
   const parsed = parseArgs(argv);
   if (parsed.kind !== "launch") throw new Error(parsed.text);
   const setup = await testRender(
     <RouterProvider router={createAppRouter(parsed.options)} />,
-    { width: WIDTH, height },
+    { width, height },
   );
   await setup.flush();
   const frames: Frame[] = [];
@@ -210,6 +217,26 @@ await scene(
     app.snap(1000);
   },
   46,
+);
+
+// 6. The social preview: Légal's mate, which ends with the board still full.
+// 112x28 cells scaled by 8/7 fill GitHub's 1280x640 exactly.
+const LEGAL =
+  "e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6 f3e5 g4d1 c4f7 e8e7 c3d5";
+await scene(
+  "social-preview",
+  ["local", "--theme", THEME],
+  async (app) => {
+    await app.settle();
+    for (const move of LEGAL.split(" ")) {
+      await app.click(move.slice(0, 2));
+      await app.click(move.slice(2));
+    }
+    await app.settle(300);
+    app.snap(1000);
+  },
+  28,
+  { cols: 112, pad: 0, scale: 8 / 7 },
 );
 
 process.exit(0);
