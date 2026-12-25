@@ -116,7 +116,7 @@ function stripAnnotations(movetext: string): string {
 }
 
 // "e.p." / "ep" after an en passant capture is a human habit, not a move.
-const NOISE = /^(?:\d+\.*|\.+|\$\d+|e\.p\.|ep)$/i;
+const NOISE = /^(?:\d+\.*|\.+|e\.p\.|ep)$/i;
 
 const ANNOTATION_SUFFIX = /[!?]+$/;
 
@@ -124,7 +124,10 @@ function tokenize(movetext: string): { moves: string[]; result: PgnResult } {
   let result: PgnResult = "*";
   const moves: string[] = [];
 
-  for (const raw of stripAnnotations(movetext).split(/\s+/)) {
+  // Numeric annotation glyphs are separate tokens even when they touch a move.
+  // Replace them with spaces so neighboring SAN or result tokens stay separate.
+  const mainline = stripAnnotations(movetext).replace(/\$\d+/g, " ");
+  for (const raw of mainline.split(/\s+/)) {
     const token = raw.replace(/½/g, "1/2");
     if (token === "") {
       continue;

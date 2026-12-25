@@ -68,6 +68,24 @@ describe("parsePgn", () => {
     expect(parsed.moves).toEqual(["e4", "e5", "Nf3", "Nc6"]);
   });
 
+  test("drops numeric annotation glyphs attached to moves", () => {
+    const parsed = parsePgn("1.e4$1 e5$2$14 2.Nf3?!$5 Nc6 *");
+
+    expect(parsed.moves).toEqual(["e4", "e5", "Nf3", "Nc6"]);
+    expect(parsed.result).toBe("*");
+  });
+
+  test("treats numeric annotation glyphs as their own tokens", () => {
+    const parsed = parsePgn("1.e4$1e5 2.Nf3 $5 Nc6$1*");
+
+    expect(parsed.moves).toEqual(["e4", "e5", "Nf3", "Nc6"]);
+    expect(parsed.result).toBe("*");
+  });
+
+  test("does not silently accept a malformed numeric annotation glyph", () => {
+    expect(() => parsePgn("1. e4$ e5 *")).toThrow(/e4/);
+  });
+
   test("a semicolon comment runs only to the end of its line", () => {
     const parsed = parsePgn(`[Event "?"]
 
