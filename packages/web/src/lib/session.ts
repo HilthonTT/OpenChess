@@ -4,6 +4,7 @@ import {
   TIME_CONTROLS,
   createGame,
   isGameOver,
+  isPersonalityId,
   isPiece,
   opposite,
   pieceColor,
@@ -52,12 +53,14 @@ export type Session = {
 
 export const DEFAULT_CONFIG: Config = {
   mode: "ai",
-  personality: "tactician",
+  personality: "fortress",
   human: "w",
   startFen: STARTING_FEN,
   variant: "standard",
   time: "none",
 };
+
+let nextSessionId = 1;
 
 export function newSession(config: Config, game?: Game): Session {
   const clocks =
@@ -68,7 +71,7 @@ export function newSession(config: Config, game?: Game): Session {
           b: TIME_CONTROLS[config.time].initialSeconds * 1000,
         };
   return {
-    id: Date.now(),
+    id: nextSessionId++,
     config,
     game: game ?? createGame(config.startFen),
     clocks,
@@ -150,6 +153,16 @@ export function remaining(session: Session, color: Color, now: number) {
     : base;
 }
 
+/** The clocks with the running side's elapsed time already deducted. */
+function bankedClocks(session: Session, now: number): Clocks | null {
+  return (
+    session.clocks && {
+      w: Math.max(0, remaining(session, "w", now) ?? 0),
+      b: Math.max(0, remaining(session, "b", now) ?? 0),
+    }
+  );
+}
+
 /** Flags the side to move if its time has run out. */
 export function checkFlag(session: Session, now: number): Session {
   const turn = session.game.position.turn;
@@ -166,6 +179,12 @@ export function checkFlag(session: Session, now: number): Session {
 }
 
 export function applyMove(session: Session, move: Move, now: number): Session {
+  // A move can still be in flight (a drag, the promotion picker, the engine)
+  // when a flag falls or a side resigns. The game is over; drop it.
+  if (endingOf(session) !== null) {
+    return session;
+  }
+
   const flagged = checkFlag(session, now);
   if (flagged !== session) {
     return flagged;
@@ -207,9 +226,16 @@ export function takeBack(session: Session, now: number): Session {
       game = undo(game);
     }
   }
+  // Taking a move back does not hand back the time already spent, except that
+  // an untouched board means an untouched clock.
+  const clocks =
+    game.history.length === 0
+      ? newSession(session.config).clocks
+      : bankedClocks(session, now);
   return {
     ...session,
     game,
+    clocks,
     turnStartedAt: session.clocks && game.history.length > 0 ? now : null,
     ending: null,
   };
@@ -224,11 +250,20 @@ type Saved = {
   ending: Ending | null;
 };
 
-export function save(session: Session) {
+/** Whether a saved config is one this build still understands. */
+function isUsable(config: Config): boolean {
+  return (
+    isPersonalityId(config.personality) &&
+    (config.time === "none" || config.time in TIME_CONTROLS)
+  );
+}
+
+export function save(session: Session, now = Date.now()) {
   const saved: Saved = {
     config: session.config,
     moves: session.game.history.map((entry) => toUci(entry.move)),
-    clocks: session.clocks,
+    // Banked, or reloading mid-think would refund the time spent on the move.
+    clocks: bankedClocks(session, now),
     ending: session.ending,
   };
   try {
@@ -246,6 +281,9 @@ export function load(): Session | null {
     }
     const saved = JSON.parse(raw) as Saved;
     const config = { ...DEFAULT_CONFIG, ...saved.config };
+    if (!isUsable(config)) {
+      return null;
+    }
     let game = createGame(config.startFen);
     for (const uci of saved.moves) {
       game = playUci(game, uci);
@@ -255,7 +293,7 @@ export function load(): Session | null {
     return {
       ...session,
       clocks: saved.clocks ?? session.clocks,
-      ending: saved.ending,
+      ending: saved.ending ?? null,
       turnStartedAt:
         session.clocks && game.history.length > 0 && !saved.ending
           ? Date.now()
