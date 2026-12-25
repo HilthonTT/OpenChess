@@ -32,6 +32,7 @@ import {
 } from "../../lib/copy-game";
 
 import { useAuth } from "../../providers/auth";
+import { useKeymap } from "../../providers/keymap";
 import {
   useKeyboardLayer,
   BASE_LAYER_ID,
@@ -46,7 +47,7 @@ import {
   useGameReport,
 } from "./engine";
 import type { ReviewSource } from "./import-pgn";
-import { SUBTITLE, TITLE, WIDTH } from "./keymaps";
+import { REVIEW_KEYMAP, SUBTITLE, TITLE, WIDTH } from "./keymaps";
 import { botName } from "./history";
 
 const QUALITY_LABEL: Record<MoveQuality, string> = {
@@ -213,6 +214,8 @@ export function ReviewBoard({
 }) {
   const theme = useUITheme();
   const { isTopLayer } = useKeyboardLayer();
+
+  useKeymap(REVIEW_KEYMAP);
 
   const frames = useMemo(
     () => buildFrames(source.history, source.startingFen),
@@ -499,14 +502,15 @@ function AccuracyRow({ report }: { report: GameReport }) {
         {bad > 0 ? (
           <span
             fg={theme.gold}
-          >{`  ${stats.counts.blunder}?? ${stats.counts.mistake}? ${stats.counts.inaccuracy}!?`}</span>
+          >{`  ${stats.counts.blunder}?? ${stats.counts.mistake}? ${stats.counts.inaccuracy}?!`}</span>
         ) : null}
       </text>
     );
   };
 
   return (
-    <box flexDirection="row" width={WIDTH - 6} justifyContent="space-between">
+    // One row each: side by side, two full rows of counts run together.
+    <box flexDirection="column" width={WIDTH - 6}>
       {side("White", report.white)}
       {side("Black", report.black)}
     </box>

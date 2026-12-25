@@ -22,7 +22,7 @@ export const HISTORY_KEYMAP: Keymap = {
   ],
 };
 
-const REVIEW_KEYMAP: Keymap = {
+export const REVIEW_KEYMAP: Keymap = {
   title: "Analysis — reviewing a game",
   escape: "back to the game list",
   sections: [
