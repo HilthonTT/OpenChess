@@ -25,52 +25,119 @@ export function toUITheme(colors: ThemeColors): UITheme {
     gold: colors.primary,
     text: theme.text,
     dim: theme.dim,
-    faint: colors.dimSeparator,
+    faint: legible(colors.dimSeparator, colors.background),
     selectionBg: colors.surface,
   };
 }
 
 export type BoardTheme = {
-  border: string;
   coordinate: string;
+  lightSquare: string;
+  darkSquare: string;
   whitePiece: string;
   blackPiece: string;
-  cursorBg: string;
-  cursorFg: string;
+  cursor: string;
   selectedBg: string;
-  selectedFg: string;
   lastMoveBg: string;
   moveHint: string;
-  captureHint: string;
+  captureBg: string;
   checkBg: string;
-  checkFg: string;
   arrowBg: string;
-  arrowFg: string;
   replyArrowBg: string;
   premoveBg: string;
-  premoveFg: string;
 };
 
+type Channels = [number, number, number];
+
+function toLinear(hex: string): Channels {
+  return [1, 3, 5].map((at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  }) as Channels;
+}
+
+function toHex(channels: Channels): string {
+  return `#${channels
+    .map((value) => {
+      const encoded =
+        value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+      return Math.round(Math.min(1, Math.max(0, encoded)) * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+function luminance([r, g, b]: Channels): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(toLinear(a)), luminance(toLinear(b))].sort(
+    (x, y) => x - y,
+  ) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+function mix(a: string, b: string, amount: number): string {
+  const from = toLinear(a);
+  const to = toLinear(b);
+  return toHex(
+    from.map(
+      (value, i) => value + ((to[i] as number) - value) * amount,
+    ) as Channels,
+  );
+}
+
+function atLuminance(hex: string, target: number): string {
+  const channels = toLinear(hex);
+  const current = luminance(channels);
+  return toHex(
+    channels.map((value) =>
+      current >= target
+        ? value * (target / current)
+        : value + (1 - value) * ((target - current) / (1 - current)),
+    ) as Channels,
+  );
+}
+
+const FAINT_CONTRAST = 3;
+
+// Some themes' separators all but vanish as text, and move numbers and labels
+// are written in them.
+function legible(hex: string, background: string): string {
+  const floor =
+    (luminance(toLinear(background)) + 0.05) * FAINT_CONTRAST - 0.05;
+  return contrast(hex, background) >= FAINT_CONTRAST
+    ? hex
+    : atLuminance(hex, floor);
+}
+
+// Both armies are drawn on every square, so a square has to sit between them:
+// at these luminances white and black pieces each keep a 3:1 contrast, whatever
+// hue the theme brings.
+const LIGHT_SQUARE = 0.29;
+const DARK_SQUARE = 0.15;
+const HIGHLIGHT = 0.22;
+
 export function toBoardTheme(colors: ThemeColors): BoardTheme {
+  const wood = mix(colors.planMode, "#808080", 0.6);
+
   return {
-    border: colors.dimSeparator,
-    coordinate: colors.dimSeparator,
-    whitePiece: colors.selection,
-    blackPiece: colors.planMode,
-    cursorBg: colors.primary,
-    cursorFg: colors.background,
-    selectedBg: colors.selection,
-    selectedFg: colors.background,
-    lastMoveBg: colors.surface,
-    moveHint: colors.primary,
-    captureHint: colors.error,
-    checkBg: colors.error,
-    checkFg: colors.background,
-    arrowBg: colors.success,
-    arrowFg: colors.background,
-    replyArrowBg: colors.dimSeparator,
-    premoveBg: colors.thinking,
-    premoveFg: colors.background,
+    coordinate: theme.dim,
+    lightSquare: atLuminance(wood, LIGHT_SQUARE),
+    darkSquare: atLuminance(wood, DARK_SQUARE),
+    whitePiece: "#FFFFFF",
+    blackPiece: "#080808",
+    cursor: mix(colors.selection, "#FFFFFF", 0.4),
+    selectedBg: atLuminance(colors.success, HIGHLIGHT),
+    lastMoveBg: atLuminance(colors.primary, HIGHLIGHT),
+    moveHint: "#FFFFFF",
+    captureBg: atLuminance(colors.error, HIGHLIGHT),
+    checkBg: atLuminance(colors.error, HIGHLIGHT),
+    arrowBg: atLuminance(colors.success, HIGHLIGHT),
+    replyArrowBg: atLuminance(colors.dimSeparator, HIGHLIGHT),
+    premoveBg: atLuminance(mix(colors.thinking, "#7C5CFF", 0.6), HIGHLIGHT),
   };
 }
 

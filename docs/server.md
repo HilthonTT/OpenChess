@@ -24,12 +24,14 @@ variables at boot and refuses to start if one is missing or malformed:
 
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `NODE_ENV` | no | `development` | `production` hides error details and tightens key checks |
+| `NODE_ENV` | no | `development` | `development`, `test` or `production`, nothing else. `production` hides error details and tightens key checks |
 | `PORT` | no | `9999` | `.env.example` sets `3000` |
-| `LOG_LEVEL` | yes | — | `fatal`…`trace`, or `silent` |
+| `LOG_LEVEL` | no | `info` | `fatal`…`trace`, or `silent` |
 | `DATABASE_URL` | yes | — | A PostgreSQL connection string |
+| `DATABASE_POOL_MAX` | no | `10` | Connections each instance may hold open |
+| `TRUST_PROXY` | behind a proxy | `false` | How many proxies stand in front, or `true` for one. See [In production](#in-production) |
 | `ALLOWED_ORIGINS` | no | — | Comma-separated CORS allowlist for production |
-| `PUBLIC_BASE_URL` | in prod | localhost | Origin used for Polar post-checkout redirects |
+| `PUBLIC_BASE_URL` | in prod | localhost | Origin used for Polar post-checkout redirects, `https://` in production |
 | `CLERK_SECRET_KEY` | yes | — | Live key (`sk_live_`) enforced in production |
 | `CLERK_PUBLISHABLE_KEY` | yes | — | |
 | `CLERK_OAUTH_CLIENT_ID` | in prod | — | Also read by the CLI to run the sign-in flow |
@@ -48,6 +50,27 @@ process, and reloads a game on each stream tick — slower, not broken. **Set it
 before running more than one instance**: an in-process queue means one queue per
 instance, and two players on different instances would wait forever beside each
 other.
+
+## In production
+
+- **Set `TRUST_PROXY` to the number of proxies in front of the server**: `1` for a
+  load balancer, `2` for a CDN in front of one. Each appends the address it was
+  called from to `X-Forwarded-For`, so counting back from the end is what separates
+  the real client from whatever the client wrote there itself. Too low and players
+  behind the same CDN edge share one budget; too high and the address can be forged.
+- **Requests are limited twice**: 600 a minute per address, before anyone is
+  authenticated, and a smaller budget per account on each group of routes. Counts
+  are kept in process, so with several instances the real ceiling is that many
+  times higher. Health checks, Inngest and private addresses are not counted.
+- **Bodies over 64 KB are refused** with a `413`, Inngest's excepted.
+- **Point liveness probes at `/api/health`** and readiness at `/api/health/deep`,
+  which answers `503` when the database is unreachable. Healthy probes are logged at
+  `debug` only.
+- **A stuck database fails requests rather than holding them**: five seconds to get a
+  connection, thirty for a query. Keep `DATABASE_POOL_MAX` times the number of
+  instances under the database's own connection limit.
+- `SIGTERM` stops new connections, ends the live-game streams, and gives requests in
+  flight eight seconds.
 
 ## Database
 

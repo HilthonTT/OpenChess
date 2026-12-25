@@ -7,6 +7,7 @@ import type { AiRequest, AiResponse } from "./ai.worker";
 type Pending = {
   id: number;
   resolve: (uci: string | null) => void;
+  reject: (error: Error) => void;
 };
 
 function spawn(): Worker {
@@ -27,6 +28,12 @@ export function useAi() {
         pending.current = null;
         current.resolve(event.data.uci);
       }
+    };
+    // Without this a crashed worker leaves the computer thinking forever.
+    instance.onerror = () => {
+      const current = pending.current;
+      pending.current = null;
+      current?.reject(new Error("The engine stopped unexpectedly"));
     };
     worker.current = instance;
   }, []);
@@ -53,9 +60,9 @@ export function useAi() {
   const think = useCallback(
     (fen: string, history: string[], personality: PersonalityId) => {
       cancel();
-      return new Promise<string | null>((resolve) => {
+      return new Promise<string | null>((resolve, reject) => {
         const id = nextId.current++;
-        pending.current = { id, resolve };
+        pending.current = { id, resolve, reject };
         const request: AiRequest = { id, fen, history, personality };
         worker.current?.postMessage(request);
       });

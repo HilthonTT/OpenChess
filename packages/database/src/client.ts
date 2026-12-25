@@ -13,6 +13,13 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL is not set");
 }
 
-const adapter = new PrismaPg({ connectionString: databaseUrl });
+// pg waits forever by default, for a free connection and for an answer, so one
+// stuck database would hold every request with it.
+const adapter = new PrismaPg({
+  connectionString: databaseUrl,
+  max: Number(process.env.DATABASE_POOL_MAX) || 10,
+  connectionTimeoutMillis: 5_000,
+  query_timeout: 30_000,
+});
 
 export const db = new PrismaClient({ adapter });

@@ -54,6 +54,7 @@ export function Stats() {
 
   const signedIn = auth.status === "signed-in";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     if (!signedIn) {
       return;

@@ -12,8 +12,8 @@ import {
 import type { BookMove, Color, Game, OpeningLine } from "@openchess/shared";
 import { Board } from "../components/board";
 import { OpeningDialogContent } from "../components/dialogs/opening-dialog";
+import { useBoardSize, type BoardSize } from "../components/board-layout";
 import { GameScreen } from "../components/game-screen";
-import { HintBar } from "../components/hint-bar";
 import { MoveList } from "../components/game-panels";
 import { addRepertoireLine } from "../lib/repertoire";
 import { errorMessage } from "../lib/utils";
@@ -26,11 +26,9 @@ import { useToast } from "../providers/toast";
 
 const TITLE = "Opening Explorer";
 const SUBTITLE = "Walk the book the engine plays from";
-const WIDTH = 64;
+const VISIBLE_MOVES: Record<BoardSize, number> = { full: 8, compact: 5 };
 
-const VISIBLE_MOVES = 8;
-
-const BAR_W = 8;
+const BAR_W = 16;
 
 const KEYMAP: Keymap = {
   title: "Opening Explorer",
@@ -221,19 +219,17 @@ export function Explorer() {
     <GameScreen
       title={TITLE}
       subtitle={SUBTITLE}
-      width={WIDTH}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓</span>
-          <span fg={theme.faint}> pick </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> play </span>
-          <span fg={theme.cream}>←</span>
-          <span fg={theme.faint}> back </span>
-          <span fg={theme.cream}>/</span>
-          <span fg={theme.faint}> search </span>
-        </>
-      }
+      boardReserve={12}
+      hints={[
+        { key: "↑↓", label: "pick" },
+        { key: "enter", label: "play" },
+        { key: "←", label: "back" },
+        { key: "/", label: "search" },
+        { key: "r", label: "restart" },
+        { key: "f", label: "flip" },
+        { key: "a", label: keeping ? "keeping…" : "keep as White" },
+        { key: "A", label: "keep as Black" },
+      ]}
     >
       <box flexDirection="row" gap={2}>
         <Board
@@ -251,21 +247,12 @@ export function Explorer() {
       <OpeningLabel opening={opening} plies={game.history.length} />
 
       {note ? (
-        <box width={WIDTH - 6}>
+        <box width="100%">
           <text fg={theme.walnut}>{note}</text>
         </box>
       ) : null}
 
       <Continuations moves={continuations} cursor={cursor} />
-
-      <HintBar
-        hints={[
-          { key: "r", label: "restart" },
-          { key: "f", label: "flip" },
-          { key: "a", label: keeping ? "keeping…" : "keep as white" },
-          { key: "A", label: "keep as black" },
-        ]}
-      />
     </GameScreen>
   );
 }
@@ -280,7 +267,7 @@ function OpeningLabel({
   const theme = useUITheme();
 
   return (
-    <box flexDirection="column" width={WIDTH - 6}>
+    <box flexDirection="column" width="100%">
       {opening ? (
         <text>
           <span fg={theme.faint}>{`${opening.eco}  `}</span>
@@ -306,9 +293,11 @@ function Continuations({
 }) {
   const theme = useUITheme();
 
+  const visibleMoves = VISIBLE_MOVES[useBoardSize()];
+
   if (moves.length === 0) {
     return (
-      <box flexDirection="column" width={WIDTH - 6}>
+      <box flexDirection="column" width="100%">
         <text fg={theme.walnut}>End of the line</text>
         <text fg={theme.faint}>
           The book stops here — take a move back, or start again.
@@ -318,13 +307,19 @@ function Continuations({
   }
 
   const start =
-    moves.length <= VISIBLE_MOVES
+    moves.length <= visibleMoves
       ? 0
-      : Math.max(0, Math.min(cursor - 3, moves.length - VISIBLE_MOVES));
-  const visible = moves.slice(start, start + VISIBLE_MOVES);
+      : Math.max(
+          0,
+          Math.min(
+            cursor - Math.floor(visibleMoves / 2),
+            moves.length - visibleMoves,
+          ),
+        );
+  const visible = moves.slice(start, start + visibleMoves);
 
   return (
-    <box flexDirection="column" width={WIDTH - 6}>
+    <box flexDirection="column" width="100%">
       <text>
         <span fg={theme.walnut}>Continuations</span>
         <span fg={theme.faint}>{`  (${moves.length})`}</span>

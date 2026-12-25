@@ -5,6 +5,7 @@ import { healthStatusSchema } from "./schemas";
 import { createRouter } from "../lib/create-app";
 import { db } from "@openchess/database/client";
 import { redis } from "../lib/upstash";
+import { baseLogger } from "../middlewares/pino-logger";
 
 type DatabaseStatus = "connected" | "disconnected";
 type RedisStatus = "connected" | "disconnected" | "disabled";
@@ -70,7 +71,7 @@ async function checkDatabase(): Promise<{ status: DatabaseStatus }> {
 
     return { status: "connected" };
   } catch (error) {
-    console.error("Database health check failed:", error);
+    baseLogger.error({ err: error }, "Database health check failed");
     return { status: "disconnected" };
   }
 }
@@ -87,7 +88,7 @@ async function checkRedis(): Promise<{ status: RedisStatus }> {
       ? { status: "connected" }
       : { status: "disconnected" };
   } catch (error) {
-    console.error("Redis health check failed:", error);
+    baseLogger.error({ err: error }, "Redis health check failed");
     return { status: "disconnected" };
   }
 }

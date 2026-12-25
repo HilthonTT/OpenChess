@@ -1,21 +1,15 @@
+import { baseLogger } from "../middlewares/pino-logger";
 import { redis } from "./upstash";
 
 export type CacheNamespace =
-  | "leaderboard"
-  | "titles"
-  | "achievements"
-  | "puzzle-themes";
+  "leaderboard" | "titles" | "achievements" | "puzzle-themes";
 
 function versionKey(namespace: CacheNamespace): string {
   return `cache:${namespace}:version`;
 }
 
 function warn(action: string, error: unknown): void {
-  console.warn(
-    `Cache ${action} failed, serving without it: ${
-      error instanceof Error ? error.message : String(error)
-    }`,
-  );
+  baseLogger.warn({ err: error, action }, "Cache failed, serving without it");
 }
 
 export async function cached<T>(

@@ -1,15 +1,22 @@
 import type { ReactNode } from "react";
-import { useKeyboard } from "@opentui/react";
+import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useNavigate } from "react-router";
 import { useUITheme } from "../providers/theme";
 import { useKeyboardLayer, BASE_LAYER_ID } from "../providers/keyboard-layer";
+import { BoardSizeProvider, layoutBoard } from "./board-layout";
+import { HintBar, type Hint } from "./hint-bar";
+
+const HINTS_WIDTH = 80;
 
 interface GameScreenProps {
   title: string;
   subtitle?: string;
   width?: number;
+  /** Set on a screen with a board: the lines it shows besides board and status. */
+  boardReserve?: number;
   onEscape?: () => boolean;
-  footer?: ReactNode;
+  escapeLabel?: string;
+  hints?: Hint[];
   children?: ReactNode;
 }
 
@@ -17,12 +24,15 @@ export function GameScreen({
   title,
   subtitle,
   width = 48,
+  boardReserve,
   onEscape,
-  footer,
+  escapeLabel = "menu",
+  hints = [],
   children,
 }: GameScreenProps) {
   const theme = useUITheme();
   const navigate = useNavigate();
+  const terminal = useTerminalDimensions();
   const { isTopLayer } = useKeyboardLayer();
 
   useKeyboard((key) => {
@@ -35,41 +45,52 @@ export function GameScreen({
     }
   });
 
+  const board =
+    boardReserve === undefined ? null : layoutBoard(terminal, boardReserve);
+  const padding = !board || board.padded ? 1 : 0;
+
   return (
     <box
       alignItems="center"
       justifyContent="center"
       flexDirection="column"
       flexGrow={1}
-      gap={1}
+      gap={padding}
       width="100%"
       height="100%"
     >
       <box
         flexDirection="column"
         alignItems="center"
+        flexShrink={0}
         border
         borderStyle="rounded"
         borderColor={theme.faint}
         title={` ${title} `}
+        titleColor={theme.gold}
         titleAlignment="center"
-        paddingTop={1}
-        paddingBottom={1}
+        paddingTop={padding}
+        paddingBottom={padding}
         paddingLeft={2}
         paddingRight={2}
-        gap={1}
-        width={width}
+        gap={!board || board.spaced ? 1 : 0}
+        width={board?.width ?? width}
+        maxWidth="100%"
       >
         {subtitle ? <text fg={theme.dim}>{subtitle}</text> : null}
-        {children}
+        <BoardSizeProvider value={board?.size ?? "full"}>
+          {children}
+        </BoardSizeProvider>
       </box>
-      <text>
-        {footer}
-        <span fg={theme.cream}>?</span>
-        <span fg={theme.faint}> keys </span>
-        <span fg={theme.cream}>esc</span>
-        <span fg={theme.faint}> back to menu</span>
-      </text>
+      <box width="100%" maxWidth={Math.max(HINTS_WIDTH, width)} flexShrink={0}>
+        <HintBar
+          hints={[
+            ...hints,
+            { key: "?", label: "keys" },
+            { key: "esc", label: escapeLabel },
+          ]}
+        />
+      </box>
     </box>
   );
 }

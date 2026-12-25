@@ -25,10 +25,15 @@
     "inngest": "inngest-cli dev -u http://localhost:3000/api/inngest"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@types/bun": "^1.5.0",
-    "inngest-cli": "^1.58.0",
+    "inngest-cli": "^1.60.0",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "adm-zip": "^0.6.1",
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
   },
   "trustedDependencies": [
     "inngest-cli"

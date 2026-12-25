@@ -8,8 +8,7 @@ export type TypedMove = {
 };
 
 export type TypedMoveResult =
-  | { kind: "move"; move: TypedMove }
-  | { kind: "error"; message: string };
+  { kind: "move"; move: TypedMove } | { kind: "error"; message: string };
 
 export const TYPED_MOVE_EXAMPLE = "e4, Nf3, O-O or e2e4";
 

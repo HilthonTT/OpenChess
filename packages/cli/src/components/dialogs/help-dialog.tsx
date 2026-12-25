@@ -9,14 +9,15 @@ import { useUITheme } from "../../providers/theme";
 
 const DIALOG_LAYER_ID = "dialog";
 
-const KEY_WIDTH = 15;
+const KEY_WIDTH = 14;
 
-const FRAME_LINES = 8;
+const FRAME_LINES = 9;
 
 const MIN_VISIBLE_LINES = 6;
 
 const DIALOG_MAX_WIDTH = 60;
 const DIALOG_PADDING = 8;
+const SCROLLBAR_WIDTH = 1;
 
 const MIN_LABEL_WIDTH = 12;
 
@@ -28,7 +29,9 @@ export function HelpDialogContent({ keymap }: { keymap: Keymap }) {
   const scrollRef = useRef<ScrollBoxRenderable>(null);
 
   const contentWidth =
-    Math.min(DIALOG_MAX_WIDTH, dimensions.width - 4) - DIALOG_PADDING;
+    Math.min(DIALOG_MAX_WIDTH, dimensions.width - 4) -
+    DIALOG_PADDING -
+    SCROLLBAR_WIDTH;
   const labelWidth = Math.max(MIN_LABEL_WIDTH, contentWidth - KEY_WIDTH);
 
   const lines = layout(sectionsWithUniversal(keymap), theme, labelWidth);

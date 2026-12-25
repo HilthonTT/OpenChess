@@ -34,12 +34,7 @@ export function AuthStatus() {
   }[status];
 
   return (
-    <box
-      flexDirection="row"
-      paddingLeft={2}
-      paddingRight={2}
-      backgroundColor={ui.selectionBg}
-    >
+    <box flexDirection="row" flexShrink={0}>
       <text>
         <span fg={chip.dotColor}>{chip.dot}</span>
         <span fg={ui.dim}>{` ${chip.label}`}</span>

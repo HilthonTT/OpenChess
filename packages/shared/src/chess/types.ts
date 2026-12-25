@@ -3,18 +3,7 @@ export type Color = "w" | "b";
 export type PieceType = "p" | "n" | "b" | "r" | "q" | "k";
 
 export type Piece =
-  | "P"
-  | "N"
-  | "B"
-  | "R"
-  | "Q"
-  | "K"
-  | "p"
-  | "n"
-  | "b"
-  | "r"
-  | "q"
-  | "k";
+  "P" | "N" | "B" | "R" | "Q" | "K" | "p" | "n" | "b" | "r" | "q" | "k";
 
 export const EMPTY = "";
 

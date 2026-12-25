@@ -1,7 +1,7 @@
 // Records the README demos of the web build: a still of the new-game dialog,
-// one of a game in progress, and a GIF of a short game against a bot.
-// Needs playwright-core, gifenc and pngjs (resolvable from here or via
-// NODE_PATH) and a Chromium (CHROMIUM=path). Build first: bun run build:web.
+// one of a game in progress, and a GIF of a short game against a bot. Also
+// refreshes public/og.png, the picture shown when the site is shared.
+// Needs playwright-core, gifenc and pngjs (resolvable from here) and a Chromium (CHROMIUM=path). Build first: bun run build:web.
 // Usage: node demo.mjs <assetsDir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -19,6 +19,7 @@ const TYPES = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
   ".woff2": "font/woff2",
   ".txt": "text/plain",
 };
@@ -72,7 +73,7 @@ async function click(name) {
 
 async function waitForBot(ply) {
   await page.waitForFunction(
-    (n) => document.querySelectorAll(".moves .san:not(:empty)").length >= n,
+    (n) => document.querySelectorAll(".moves button.san").length >= n,
     ply,
     { timeout: 30000 },
   );
@@ -80,12 +81,9 @@ async function waitForBot(ply) {
 }
 
 // The new-game dialog.
-// A first visit opens it on its own.
-if (!(await page.locator(".dialog").isVisible())) {
-  await page.getByRole("button", { name: "New game" }).click();
-}
-await page.locator(".segmented button", { hasText: "Computer" }).click();
-await page.locator(".personality").nth(2).click();
+await page.getByRole("button", { name: "New game" }).click();
+await page.getByRole("radio", { name: "Computer" }).check();
+await page.getByRole("radio", { name: "Fortress" }).check();
 await page.waitForTimeout(300);
 writeFileSync(join(ASSETS, "web-new-game.png"), await page.screenshot());
 await snap(1800);
@@ -114,6 +112,14 @@ for (const [i, [from, to]] of moves.entries()) {
 await snap(1600);
 writeFileSync(join(ASSETS, "web.png"), await page.screenshot());
 
+// 1200x630 is the size link previews expect.
+await page.getByRole("button", { name: "Take back" }).click();
+await page.setViewportSize({ width: 1200, height: 630 });
+await page.waitForTimeout(200);
+await page.screenshot({
+  path: fileURLToPath(new URL("../public/og.png", import.meta.url)),
+});
+
 // One palette across every frame, so colours do not flicker between them.
 const images = frames.map((f) => PNG.sync.read(f.png));
 const { width, height } = images[0];
@@ -136,4 +142,6 @@ writeFileSync(join(ASSETS, "web.gif"), gif.bytes());
 
 await browser.close();
 server.close();
-console.log(`web.gif (${frames.length} frames), web.png, web-new-game.png`);
+console.log(
+  `web.gif (${frames.length} frames), web.png, web-new-game.png, og.png`,
+);

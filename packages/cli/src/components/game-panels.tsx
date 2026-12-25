@@ -13,6 +13,7 @@ import type {
   PromotionPiece,
 } from "@openchess/shared";
 import { usePieceSet } from "../providers/pieces";
+import { BOARD_ROWS, useBoardSize } from "./board-layout";
 import { renderPiece } from "./pieces";
 
 export const PROMOTION_CHOICES: Array<[PromotionPiece, string]> = [
@@ -22,7 +23,7 @@ export const PROMOTION_CHOICES: Array<[PromotionPiece, string]> = [
   ["n", "Knight"],
 ];
 
-const VISIBLE_MOVE_PAIRS = 8;
+export const SIDE_WIDTH = 22;
 
 export function colorName(color: Color): string {
   return color === "w" ? "White" : "Black";
@@ -50,11 +51,15 @@ export function describeStatus(status: GameStatus, turn: Color): string {
 export function MoveList({
   game,
   marks,
+  taken = 0,
 }: {
   game: Game;
   marks?: ReadonlyMap<number, string>;
+  /** Lines beside the board that something else is using. */
+  taken?: number;
 }) {
   const theme = useUITheme();
+  const visiblePairs = BOARD_ROWS[useBoardSize()] - 1 - taken;
   const pairs = movePairs(game);
 
   let ply = 1;
@@ -63,34 +68,57 @@ export function MoveList({
     const blackPly = pair.black === null ? null : ply++;
     return {
       ...pair,
+      whitePly,
+      blackPly,
       whiteMark: whitePly === null ? "" : (marks?.get(whitePly) ?? ""),
       blackMark: blackPly === null ? "" : (marks?.get(blackPly) ?? ""),
     };
   });
-  const visible = annotated.slice(
-    Math.max(0, annotated.length - VISIBLE_MOVE_PAIRS),
-  );
+  const latest = ply - 1;
+  const visible = annotated.slice(Math.max(0, annotated.length - visiblePairs));
 
   return (
-    <box flexDirection="column" width={16}>
+    <box flexDirection="column" width={SIDE_WIDTH} flexShrink={0}>
       <text fg={theme.walnut}>Moves</text>
       {visible.length === 0 ? (
-        <text fg={theme.faint}>—</text>
+        <text fg={theme.faint}>None yet</text>
       ) : (
         visible.map((pair) => (
           <text key={pair.number}>
             <span fg={theme.faint}>{`${pair.number}.`.padEnd(4)}</span>
-            <span fg={theme.cream}>{pair.white}</span>
+            <span
+              fg={theme.cream}
+              bg={pair.whitePly === latest ? theme.selectionBg : undefined}
+            >
+              {pair.white}
+            </span>
             <span fg={theme.gold}>
               {pair.whiteMark.padEnd(7 - Math.min(6, pair.white.length))}
             </span>
-            <span fg={theme.walnut}>{pair.black ?? ""}</span>
+            <span
+              fg={theme.walnut}
+              bg={
+                pair.black !== null && pair.blackPly === latest
+                  ? theme.selectionBg
+                  : undefined
+              }
+            >
+              {pair.black ?? ""}
+            </span>
             <span fg={theme.gold}>{pair.blackMark}</span>
           </text>
         ))
       )}
     </box>
   );
+}
+
+function tally(pieces: Piece[]): Array<[Piece, number]> {
+  const counts = new Map<Piece, number>();
+  for (const piece of pieces) {
+    counts.set(piece, (counts.get(piece) ?? 0) + 1);
+  }
+  return [...counts];
 }
 
 function CapturedRow({
@@ -114,10 +142,15 @@ function CapturedRow({
         <span fg={theme.faint}>—</span>
       ) : (
         <span fg={pieceFg}>
-          {pieces.map((piece) => renderPiece(piece, pieceSet)).join(" ")}
+          {tally(pieces)
+            .map(
+              ([piece, count]) =>
+                `${renderPiece(piece, pieceSet)}${count > 1 ? count : ""}`,
+            )
+            .join("")}
         </span>
       )}
-      {advantage > 0 ? <span fg={theme.gold}>{`  +${advantage}`}</span> : null}
+      {advantage > 0 ? <span fg={theme.gold}>{` +${advantage}`}</span> : null}
     </text>
   );
 }
@@ -128,7 +161,7 @@ export function CapturedSummary({ game }: { game: Game }) {
   const balance = materialBalance(game.position);
 
   return (
-    <box flexDirection="column" width="100%">
+    <box flexDirection="column" flexShrink={0}>
       <CapturedRow
         label="White"
         pieces={captures.byWhite}

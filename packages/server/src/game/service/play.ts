@@ -144,8 +144,7 @@ export async function createAiGame(input: {
 }
 
 export type QueueResult =
-  | { status: "waiting"; game: null }
-  | { status: "matched"; game: GameView };
+  { status: "waiting"; game: null } | { status: "matched"; game: GameView };
 
 export async function joinPvpQueue(
   user: User,

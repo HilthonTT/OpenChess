@@ -8,6 +8,7 @@ import { testRender } from "@opentui/react/test-utils";
 import { RouterProvider } from "react-router";
 import { parseArgs } from "../../src/lib/cli-args";
 import { createAppRouter } from "../../src/router";
+import { squareOnScreen } from "../../src/testing/board-frame";
 
 const OUT = process.argv[2] ?? "demo-frames";
 mkdirSync(OUT, { recursive: true });
@@ -72,17 +73,6 @@ async function launch(argv: string[], height: number) {
         return setup.mockMouse.click(x, y);
       }),
   };
-}
-
-// Where a square sits on screen, read off the frame (white at the bottom).
-function squareOnScreen(frame: string, name: string) {
-  const file = name.charCodeAt(0) - "a".charCodeAt(0);
-  const label = ` ${name[1]} │`;
-  const lines = frame.replace(/︎/g, "").split("\n");
-  const y = lines.findIndex((line) => line.includes(label));
-  if (y === -1) throw new Error(`No rank ${name[1]} on screen`);
-  const x = (lines[y] as string).indexOf(label) + label.length + file * 4 + 1;
-  return { x, y };
 }
 
 const THEME = "tokyo-night";
@@ -155,7 +145,7 @@ await scene(
       await app.settle(250);
     }
     await app.settle(4000);
-    await app.key("home");
+    await app.key("HOME");
     app.snap(1200);
     for (let i = 0; i < 14; i++) {
       await app.arrow("right");
@@ -163,7 +153,7 @@ await scene(
     }
     await app.key("n");
     app.snap(1400);
-    await app.key("end");
+    await app.key("END");
     app.snap(3000);
   },
   40,
@@ -219,7 +209,7 @@ await scene(
     await app.enter();
     app.snap(1000);
   },
-  42,
+  46,
 );
 
 process.exit(0);

@@ -46,6 +46,15 @@ describe("opened on a position", () => {
     expect(frame).not.toContain("needs an account");
   });
 
+  test("? lists the review's own keys", async () => {
+    const app = await renderAnalysis({ fen: BACK_RANK });
+    await act(async () => {
+      await app.mockInput.typeText("?");
+    });
+    await app.flush();
+    expect(app.frame()).toContain("the next and previous mistake");
+  });
+
   test("says whose move it is, there being no moves to say it", async () => {
     const app = await renderAnalysis({ fen: BACK_RANK });
     expect(app.frame()).toContain("A position — White to move");

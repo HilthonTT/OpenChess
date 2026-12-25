@@ -81,6 +81,7 @@ export function Puzzles() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     if (auth.status !== "signed-in") {
       return;
@@ -459,30 +460,21 @@ function PuzzleBoard({
       subtitle={`Rated ${puzzle.rating} · ${puzzle.solverMoves} move${
         puzzle.solverMoves === 1 ? "" : "s"
       } to find${themeLabel ? ` · ${themeLabel}` : ""}`}
-      width={WIDTH}
+      boardReserve={4}
       onEscape={selection.handleEscape}
-      footer={
-        <>
-          <span fg={theme.cream}>↑↓←→</span>
-          <span fg={theme.faint}> move </span>
-          <span fg={theme.cream}>enter</span>
-          <span fg={theme.faint}> play </span>
-          {over ? null : (
-            <>
-              <span fg={theme.cream}>t</span>
-              <span fg={theme.faint}> hint </span>
-              <span fg={theme.cream}>s</span>
-              <span fg={theme.faint}> solution </span>
-            </>
-          )}
-          <span fg={theme.cream}>n</span>
-          <span fg={theme.faint}> next </span>
-          <span fg={theme.cream}>d</span>
-          <span fg={theme.faint}>{daily ? " rated " : " daily "}</span>
-          <span fg={theme.cream}>/</span>
-          <span fg={theme.faint}> theme </span>
-        </>
-      }
+      hints={[
+        { key: "↑↓←→", label: "move" },
+        { key: "enter", label: "play" },
+        ...(over
+          ? []
+          : [
+              { key: "t", label: "hint" },
+              { key: "s", label: "solution" },
+            ]),
+        { key: "n", label: "next" },
+        { key: "d", label: daily ? "rated" : "daily" },
+        { key: "/", label: "theme" },
+      ]}
     >
       <box flexDirection="row" width="100%" justifyContent="space-between">
         <text>

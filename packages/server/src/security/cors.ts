@@ -38,7 +38,7 @@ export class CORSManager {
     this.options = {
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-      exposedHeaders: ["X-Total-Count", "X-Page-Number"],
+      exposedHeaders: ["X-Request-Id", "Retry-After"],
       credentials: true,
       maxAge: 86400,
       preflightContinue: false,

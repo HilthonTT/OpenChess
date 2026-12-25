@@ -43,7 +43,7 @@ describe("opening from the command line", () => {
     const frame = app.frame();
 
     expect(frame).toContain("Local 1v1");
-    expect(frame).toContain("A   B   C   D   E   F   G   H");
+    expect(frame).toContain("a    b    c    d    e    f    g    h");
     expect(frame).not.toContain("quick pick");
   });
 

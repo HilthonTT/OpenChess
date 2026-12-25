@@ -1,27 +1,44 @@
 import { describe, expect, test } from "bun:test";
+import * as HttpStatusCodes from "stoker/http-status-codes";
 
-import { isStreamingPath } from "./create-app";
+import createApp from "./create-app";
+import { PROBLEM_JSON_MEDIA_TYPE } from "./problem-details";
 
-describe("isStreamingPath", () => {
-  test("the game event stream is exempt", () => {
-    expect(isStreamingPath("/api/games/clx0h2k9r0000abcd/events")).toBe(true);
+function echoApp() {
+  const app = createApp();
+  app.post("/api/echo", async (c) => c.text(await c.req.text()));
+  app.post("/api/inngest", async (c) => c.text(await c.req.text()));
+  return app;
+}
+
+const post = (path: string, bytes: number) =>
+  echoApp().request(path, { method: "POST", body: "x".repeat(bytes) });
+
+describe("request body limit", () => {
+  test("lets an ordinary body through", async () => {
+    expect((await post("/api/echo", 1_000)).status).toBe(HttpStatusCodes.OK);
   });
 
-  test("ordinary game routes are not", () => {
-    expect(isStreamingPath("/api/games/clx0h2k9r0000abcd")).toBe(false);
-    expect(isStreamingPath("/api/games/clx0h2k9r0000abcd/moves")).toBe(false);
-    expect(isStreamingPath("/api/games/clx0h2k9r0000abcd/resign")).toBe(false);
+  test("answers an oversized one with a 413 problem", async () => {
+    const response = await post("/api/echo", 65 * 1024);
+
+    expect(response.status).toBe(HttpStatusCodes.REQUEST_TOO_LONG);
+    expect(response.headers.get("content-type")).toBe(PROBLEM_JSON_MEDIA_TYPE);
   });
 
-  test("nothing else in the API is exempt", () => {
-    expect(isStreamingPath("/api/me")).toBe(false);
-    expect(isStreamingPath("/api/me/check-in")).toBe(false);
-    expect(isStreamingPath("/api/leaderboard")).toBe(false);
-    expect(isStreamingPath("/api/health")).toBe(false);
+  test("and one that only declares itself oversized", async () => {
+    const response = await echoApp().request("/api/echo", {
+      method: "POST",
+      body: "x",
+      headers: { "content-length": String(65 * 1024) },
+    });
+
+    expect(response.status).toBe(HttpStatusCodes.REQUEST_TOO_LONG);
   });
 
-  test("only a trailing segment counts, not the word appearing anywhere", () => {
-    expect(isStreamingPath("/api/games/events/moves")).toBe(false);
-    expect(isStreamingPath("/api/eventsomething")).toBe(false);
+  test("leaves Inngest's job states alone", async () => {
+    expect((await post("/api/inngest", 65 * 1024)).status).toBe(
+      HttpStatusCodes.OK,
+    );
   });
 });
