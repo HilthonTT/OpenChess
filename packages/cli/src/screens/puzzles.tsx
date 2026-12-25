@@ -81,6 +81,7 @@ export function Puzzles() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     if (auth.status !== "signed-in") {
       return;

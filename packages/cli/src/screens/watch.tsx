@@ -139,6 +139,7 @@ function LiveList({ onOpen }: { onOpen: (gameId: string) => void }) {
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;

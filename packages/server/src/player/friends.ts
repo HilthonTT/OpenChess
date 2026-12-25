@@ -382,11 +382,7 @@ async function single(
 }
 
 export type FriendshipState =
-  | "self"
-  | "friends"
-  | "requestSent"
-  | "requestReceived"
-  | "none";
+  "self" | "friends" | "requestSent" | "requestReceived" | "none";
 
 export type FriendshipStanding = {
   state: FriendshipState;

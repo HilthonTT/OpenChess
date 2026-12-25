@@ -95,6 +95,7 @@ export function ServerAIGame() {
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     if (offline) {
       return;

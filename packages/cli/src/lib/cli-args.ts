@@ -16,9 +16,7 @@ import {
 } from "./screens";
 
 export type LaunchState =
-  | { username: string }
-  | { fen: string }
-  | { pgnPath: string };
+  { username: string } | { fen: string } | { pgnPath: string };
 
 export type LaunchOptions = {
   path: string;

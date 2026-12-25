@@ -14,133 +14,128 @@ const DEFAULT_CSP_DIRECTIVES: Record<string, string[]> = {
   "form-action": ["'none'"],
 };
 
-export class SecurityHeaders {
-  static buildContentSecurityPolicy(
-    directives: Record<string, string[]> = DEFAULT_CSP_DIRECTIVES,
-  ): string {
-    return Object.entries(directives)
-      .map(([directive, values]) => `${directive} ${values.join(" ")}`)
-      .join("; ");
-  }
+export function buildContentSecurityPolicy(
+  directives: Record<string, string[]> = DEFAULT_CSP_DIRECTIVES,
+): string {
+  return Object.entries(directives)
+    .map(([directive, values]) => `${directive} ${values.join(" ")}`)
+    .join("; ");
+}
 
-  static getProductionHeaders(): Record<string, string> {
-    return {
-      "Strict-Transport-Security":
-        "max-age=31536000; includeSubDomains; preload",
+function getProductionHeaders(): Record<string, string> {
+  return {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
 
-      "X-Content-Type-Options": "nosniff",
+    "X-Content-Type-Options": "nosniff",
 
-      "X-XSS-Protection": "0",
+    "X-XSS-Protection": "0",
 
-      "X-Frame-Options": "DENY",
+    "X-Frame-Options": "DENY",
 
-      "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
 
-      "Permissions-Policy": [
-        "accelerometer=()",
-        "autoplay=()",
-        "camera=()",
-        "encrypted-media=()",
-        "fullscreen=(self)",
-        "geolocation=(self)",
-        "gyroscope=()",
-        "magnetometer=()",
-        "microphone=()",
-        "midi=()",
-        "payment=()",
-        "picture-in-picture=()",
-        "sync-xhr=()",
-        "usb=()",
-        "interest-cohort=()",
-      ].join(", "),
+    "Permissions-Policy": [
+      "accelerometer=()",
+      "autoplay=()",
+      "camera=()",
+      "encrypted-media=()",
+      "fullscreen=(self)",
+      "geolocation=(self)",
+      "gyroscope=()",
+      "magnetometer=()",
+      "microphone=()",
+      "midi=()",
+      "payment=()",
+      "picture-in-picture=()",
+      "sync-xhr=()",
+      "usb=()",
+      "interest-cohort=()",
+    ].join(", "),
 
-      "Cross-Origin-Embedder-Policy": "require-corp",
-      "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
 
-      "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-      Pragma: "no-cache",
-      Expires: "0",
+    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+    Pragma: "no-cache",
+    Expires: "0",
 
-      "X-DNS-Prefetch-Control": "off",
-      "X-Download-Options": "noopen",
-      "X-Permitted-Cross-Domain-Policies": "none",
-    };
-  }
+    "X-DNS-Prefetch-Control": "off",
+    "X-Download-Options": "noopen",
+    "X-Permitted-Cross-Domain-Policies": "none",
+  };
+}
 
-  static getReportingEndpoints(): Record<string, string> {
-    return {
-      "Report-To": JSON.stringify([
-        {
-          group: "csp-endpoint",
-          max_age: 86400,
-          endpoints: [{ url: "/api/security/csp-report" }],
-        },
-        {
-          group: "network-errors",
-          max_age: 86400,
-          endpoints: [{ url: "/api/security/network-error" }],
-        },
-        {
-          group: "deprecation",
-          max_age: 86400,
-          endpoints: [{ url: "/api/security/deprecation-report" }],
-        },
-      ]),
-
-      NEL: JSON.stringify({
-        report_to: "network-errors",
+function getReportingEndpoints(): Record<string, string> {
+  return {
+    "Report-To": JSON.stringify([
+      {
+        group: "csp-endpoint",
         max_age: 86400,
-        include_subdomains: true,
-      }),
-    };
+        endpoints: [{ url: "/api/security/csp-report" }],
+      },
+      {
+        group: "network-errors",
+        max_age: 86400,
+        endpoints: [{ url: "/api/security/network-error" }],
+      },
+      {
+        group: "deprecation",
+        max_age: 86400,
+        endpoints: [{ url: "/api/security/deprecation-report" }],
+      },
+    ]),
+
+    NEL: JSON.stringify({
+      report_to: "network-errors",
+      max_age: 86400,
+      include_subdomains: true,
+    }),
+  };
+}
+
+function applySecurityHeaders(
+  res: Response,
+  options?: SecurityHeadersOptions,
+): void {
+  const headers = getProductionHeaders();
+
+  for (const [name, value] of Object.entries(headers)) {
+    if (
+      options?.noCacheHeaders &&
+      ["Cache-Control", "Pragma", "Expires"].includes(name)
+    ) {
+      continue;
+    }
+    res.headers.set(name, value);
   }
 
-  static applyToResponse(
-    res: Response,
-    options?: SecurityHeadersOptions,
-  ): void {
-    const headers = SecurityHeaders.getProductionHeaders();
+  if (
+    options?.contentSecurityPolicy !== false &&
+    !res.headers.has("Content-Security-Policy")
+  ) {
+    res.headers.set(
+      "Content-Security-Policy",
+      buildContentSecurityPolicy(
+        options?.contentSecurityPolicy ?? DEFAULT_CSP_DIRECTIVES,
+      ),
+    );
+  }
 
-    for (const [name, value] of Object.entries(headers)) {
-      if (
-        options?.noCacheHeaders &&
-        ["Cache-Control", "Pragma", "Expires"].includes(name)
-      ) {
-        continue;
-      }
+  if (options?.reportingEndpoints) {
+    for (const [name, value] of Object.entries(getReportingEndpoints())) {
       res.headers.set(name, value);
     }
-
-    if (
-      options?.contentSecurityPolicy !== false &&
-      !res.headers.has("Content-Security-Policy")
-    ) {
-      res.headers.set(
-        "Content-Security-Policy",
-        SecurityHeaders.buildContentSecurityPolicy(
-          options?.contentSecurityPolicy ?? DEFAULT_CSP_DIRECTIVES,
-        ),
-      );
-    }
-
-    if (options?.reportingEndpoints) {
-      for (const [name, value] of Object.entries(
-        SecurityHeaders.getReportingEndpoints(),
-      )) {
-        res.headers.set(name, value);
-      }
-    }
-
-    if (options?.additionalHeaders) {
-      for (const [name, value] of Object.entries(options.additionalHeaders)) {
-        res.headers.set(name, value);
-      }
-    }
-
-    res.headers.delete("X-Powered-By");
-    res.headers.delete("Server");
   }
+
+  if (options?.additionalHeaders) {
+    for (const [name, value] of Object.entries(options.additionalHeaders)) {
+      res.headers.set(name, value);
+    }
+  }
+
+  res.headers.delete("X-Powered-By");
+  res.headers.delete("Server");
 }
 
 export function securityHeadersMiddleware(
@@ -148,6 +143,6 @@ export function securityHeadersMiddleware(
 ): MiddlewareHandler {
   return async (c, next) => {
     await next();
-    SecurityHeaders.applyToResponse(c.res, options);
+    applySecurityHeaders(c.res, options);
   };
 }

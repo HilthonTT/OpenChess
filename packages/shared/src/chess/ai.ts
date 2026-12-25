@@ -79,11 +79,7 @@ export const ANALYSIS_DEPTH = 8;
 const ANALYSIS_NODES = 8_000;
 
 export type MoveQuality =
-  | "best"
-  | "good"
-  | "inaccuracy"
-  | "mistake"
-  | "blunder";
+  "best" | "good" | "inaccuracy" | "mistake" | "blunder";
 
 export type Analysis = {
   scoreCp: number;

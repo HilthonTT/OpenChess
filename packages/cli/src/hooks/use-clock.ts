@@ -30,12 +30,14 @@ export function useClock({
   });
 
   const turnKey = clock ? `${clock.running}:${clock.turnStartedAt}` : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new turn re-arms the expiry
   useEffect(() => {
     firedRef.current = false;
   }, [turnKey]);
 
   const [skewMs, setSkewMs] = useState<number | null>(null);
   const previousTurnKey = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured once per turn; `turnKey` stands for the clock
   useEffect(() => {
     const previous = previousTurnKey.current;
     previousTurnKey.current = turnKey;

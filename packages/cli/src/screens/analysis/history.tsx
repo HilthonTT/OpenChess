@@ -36,6 +36,7 @@ export function History({
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     let cancelled = false;
     setError(null);

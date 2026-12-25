@@ -42,7 +42,7 @@ export function rememberHistory(
 ): void {
   const index = move.from * 64 + move.to;
   const score = state.history[index]! + depth * depth;
-  state.history[index] = score > HISTORY_CAP ? HISTORY_CAP : score;
+  state.history[index] = Math.min(score, HISTORY_CAP);
 }
 
 function captureOrder(move: Move): number {

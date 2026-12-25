@@ -121,6 +121,7 @@ function LineList({ onDrill }: { onDrill: (line: RepertoireLine) => void }) {
   const [confirmingDrop, setConfirmingDrop] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bumping `attempt` is how a retry re-runs this
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -452,9 +453,7 @@ function Details({
 }
 
 type DrillPhase =
-  | { kind: "asking" }
-  | { kind: "replying" }
-  | { kind: "done"; message: string };
+  { kind: "asking" } | { kind: "replying" } | { kind: "done"; message: string };
 
 function positionAt(moves: string[], ply: number): Game {
   let game = createGame();

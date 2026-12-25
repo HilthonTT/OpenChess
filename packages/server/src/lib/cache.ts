@@ -1,10 +1,7 @@
 import { redis } from "./upstash";
 
 export type CacheNamespace =
-  | "leaderboard"
-  | "titles"
-  | "achievements"
-  | "puzzle-themes";
+  "leaderboard" | "titles" | "achievements" | "puzzle-themes";
 
 function versionKey(namespace: CacheNamespace): string {
   return `cache:${namespace}:version`;

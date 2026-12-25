@@ -7,12 +7,7 @@ export type Difficulty = "easy" | "medium" | "hard";
 export const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 
 export type PersonalityId =
-  | "rookie"
-  | "gambiteer"
-  | "fortress"
-  | "tactician"
-  | "grinder"
-  | "maestro";
+  "rookie" | "gambiteer" | "fortress" | "tactician" | "grinder" | "maestro";
 
 export type Personality = {
   id: PersonalityId;

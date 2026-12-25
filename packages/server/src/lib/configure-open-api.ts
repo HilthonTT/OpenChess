@@ -3,11 +3,11 @@ import { Scalar } from "@scalar/hono-api-reference";
 import type { MiddlewareHandler } from "hono";
 
 import type { AppOpenAPI } from "./types";
-import { SecurityHeaders } from "../security/headers";
+import { buildContentSecurityPolicy } from "../security/headers";
 
 import packageJSON from "../../package.json" with { type: "json" };
 
-const DOCS_CSP = SecurityHeaders.buildContentSecurityPolicy({
+const DOCS_CSP = buildContentSecurityPolicy({
   "default-src": ["'none'"],
   "script-src": ["'self'", "https://cdn.jsdelivr.net", "'unsafe-inline'"],
   "style-src": ["'self'", "https://cdn.jsdelivr.net", "'unsafe-inline'"],
